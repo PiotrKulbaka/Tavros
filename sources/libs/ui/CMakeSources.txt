@@ -11,15 +11,41 @@ set(TAV_UI_CROSSPLATFORM_SOURCES
     ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/root_view.hpp
     ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/ui_context.cpp
     ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/ui_context.hpp
-    ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/ui_system.cpp
-    ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/ui_system.hpp
     ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/view.cpp
     ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/view.hpp
 
     ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/button/button.cpp
     ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/button/button.hpp
+    ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/button/checkbox.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/button/checkbox.hpp
+    ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/button/radio_button.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/button/radio_button.hpp
+
+    ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/input/input_router.hpp
+
+    ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/interactive/axis_gizmo.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/interactive/axis_gizmo.hpp
+    ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/interactive/drag_value.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/interactive/drag_value.hpp
+    ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/interactive/numeric_value.hpp
+    ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/interactive/splitter.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/interactive/splitter.hpp
+    ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/interactive/text_edit.hpp
+    ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/interactive/text_input.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/interactive/text_input.hpp
+    ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/interactive/tree_model.hpp
+    ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/interactive/tree_view.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/interactive/tree_view.hpp
 
     ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/static/label.cpp
     ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/static/label.hpp
+    ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/static/panel.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/static/panel.hpp
+
+    ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/visual/layer.hpp
+    ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/visual/style.hpp
+    ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/visual/text_draw.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/visual/text_draw.hpp
+    ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/visual/ui_style.hpp
 )
 

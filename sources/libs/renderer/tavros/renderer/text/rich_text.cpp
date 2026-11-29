@@ -20,9 +20,9 @@ namespace tavros::renderer
         m_cur_font = fnt;
     }
 
-    void rich_text::set_font_size(float size_px) noexcept
+    void rich_text::set_font_size(float size) noexcept
     {
-        m_cur_font_size = size_px;
+        m_cur_font_size = size;
     }
 
     void rich_text::set_fill_color(math::color32 color) noexcept

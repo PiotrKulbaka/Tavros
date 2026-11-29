@@ -68,6 +68,24 @@ tex = {
         gen_mipmaps = false
         type = "texture_2d"
     }
+
+    icon-folder-closed = {
+        path = "textures/free-icon-folder-12217506.png"
+        gen_mipmaps = false
+        type = "texture_2d"
+    }
+
+    icon-folder-open = {
+        path = "textures/free-icon-open-folder-12217690.png"
+        gen_mipmaps = false
+        type = "texture_2d"
+    }
+
+    icon-file = {
+        path = "textures/free-icon-new-document-4722912.png"
+        gen_mipmaps = false
+        type = "texture_2d"
+    }
 }
 
 

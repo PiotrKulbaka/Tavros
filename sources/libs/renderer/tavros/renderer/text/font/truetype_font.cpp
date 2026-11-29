@@ -76,7 +76,7 @@ namespace tavros::renderer
 
         int32 ascent, descent, line_gap;
         stbtt_GetFontVMetrics(&m_impl->info, &ascent, &descent, &line_gap);
-        m_scale = stbtt_ScaleForPixelHeight(&m_impl->info, 1.0f);
+        m_scale = stbtt_ScaleForMappingEmToPixels(&m_impl->info, 1.0f);
 
         m_font_metrics.ascent_y = static_cast<float>(ascent) * m_scale;
         m_font_metrics.descent_y = static_cast<float>(descent) * m_scale;
@@ -137,16 +137,21 @@ namespace tavros::renderer
 
     math::isize2 truetype_font::glyph_bitmap_size_internal(glyph_index idx, float glyph_scale_pix, float glyph_sdf_pad_pix) const noexcept
     {
-        auto        pad2 = static_cast<int32>(math::ceil(glyph_sdf_pad_pix)) * 2;
         const auto& g = get_glyph_info(idx);
+        const int32 stbtt_glyph_idx = stbtt_FindGlyphIndex(&m_impl->info, g.codepoint);
+        const float scale = m_scale * glyph_scale_pix;
 
         int32 ix0 = 0, iy0 = 0, ix1 = 0, iy1 = 0;
-        stbtt_GetCodepointBitmapBoxSubpixel(&m_impl->info, g.codepoint, m_scale * glyph_scale_pix, m_scale * glyph_scale_pix, 0.0f, 0.0f, &ix0, &iy0, &ix1, &iy1);
+        stbtt_GetGlyphBitmapBox(&m_impl->info, stbtt_glyph_idx, scale, scale, &ix0, &iy0, &ix1, &iy1);
 
-        int32 w = (ix1 - ix0) + pad2;
-        int32 h = (iy1 - iy0) + pad2;
+        // Empty glyphs
+        if (ix0 == ix1 || iy0 == iy1) {
+            return math::ivec2(0, 0);
+        }
 
-        return math::ivec2(w, h);
+        const int32 pad2 = static_cast<int32>(math::ceil(glyph_sdf_pad_pix)) * 2;
+
+        return math::ivec2((ix1 - ix0) + pad2, (iy1 - iy0) + pad2);
     }
 
     void truetype_font::bake_glyph_bitmap_internal(glyph_index idx, float glyph_scale_pix, float glyph_sdf_pad_pix, core::buffer_view<uint8> pixels, uint32 pixels_stride) const noexcept

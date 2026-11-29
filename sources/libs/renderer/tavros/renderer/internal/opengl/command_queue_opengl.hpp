@@ -19,9 +19,9 @@ namespace tavros::renderer::rhi
 
         void bind_pipeline(pipeline_handle pipeline) override;
 
-        void bind_vertex_buffers(core::buffer_view<const bind_buffer_info> buffers) override;
+        void bind_vertex_buffers(core::buffer_view<const vertex_buffer_binding> buffers) override;
 
-        void bind_index_buffer(const bind_index_buffer_info& info) override;
+        void bind_index_buffer(const index_buffer_binding& buffer) override;
 
         void bind_shader_buffers(core::buffer_view<const buffer_binding> buffers) override;
 

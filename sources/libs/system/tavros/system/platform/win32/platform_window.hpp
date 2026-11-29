@@ -21,6 +21,7 @@ namespace tavros::system::win32
         math::ipoint2 get_position() const override;
         void          set_size(int32 width, int32 height, bool client_rect) override;
         math::isize2  get_size(bool client_rect) const override;
+        float         dpi() const noexcept override;
 
         void set_enabled(bool enable) override;
         bool is_enabled() const override;
@@ -41,6 +42,7 @@ namespace tavros::system::win32
         HWND    m_hWnd;
         window* m_cb_listener;
         bool    m_mouse_entered;
+        float   m_dpi;
     };
 
 } // namespace tavros::system::win32

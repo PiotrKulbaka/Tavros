@@ -23,6 +23,11 @@ namespace tavros::renderer
         apply();
     }
 
+    math::vec3 camera_controller::pivot() const noexcept
+    {
+        return m_pivot;
+    }
+
     void camera_controller::set_orientation(const math::quat& orientation) noexcept
     {
         const math::vec3 f = orientation * math::vec3(1.0f, 0.0f, 0.0f);

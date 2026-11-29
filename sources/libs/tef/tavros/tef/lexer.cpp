@@ -29,7 +29,7 @@ namespace
     template<class CharT>
     bool is_part_identifier(CharT c) noexcept
     {
-        return is_start_identifier(c) || std::isdigit(char_cast(c)) != 0;
+        return is_start_identifier(c) || std::isdigit(char_cast(c)) != 0 || char_cast(c) == '-';
     }
 
     template<class CharT>

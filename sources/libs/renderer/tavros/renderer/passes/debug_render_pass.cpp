@@ -178,7 +178,7 @@ namespace tavros::renderer
         slice.data().copy_from(m_vertices.data(), bytes);
 
         for (uint32 i = 0; i < 4; ++i) {
-            m_bind_buffers[i] = rhi::bind_buffer_info{slice.gpu_buffer(), static_cast<uint32>(slice.offset_bytes())};
+            m_bind_buffers[i] = rhi::vertex_buffer_binding{slice.gpu_buffer(), static_cast<uint32>(slice.offset_bytes())};
         }
     }
 

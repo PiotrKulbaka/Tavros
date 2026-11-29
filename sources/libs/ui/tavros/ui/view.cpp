@@ -7,9 +7,13 @@ namespace tavros::ui
 
     view::view(core::string_view name) noexcept
         : m_name(name)
+        , m_is_focusable(false)
+        , m_has_focus(false)
         , m_is_entered(false)
         , m_is_visible(true)
         , m_is_enabled(true)
+        , m_is_clickable(false)
+        , m_is_clicked(false)
         , m_h_align(h_align::left)
         , m_v_align(v_align::top)
         , m_border_box_desired_size(0.0f, 0.0f)
@@ -32,19 +36,62 @@ namespace tavros::ui
         m_is_visible = v;
     }
 
-    void view::set_enabled(bool e) noexcept
-    {
-        m_is_enabled = e;
-    }
-
     bool view::is_visible() const noexcept
     {
         return m_is_visible;
     }
 
+    void view::set_enabled(bool e) noexcept
+    {
+        m_is_enabled = e;
+    }
+
     bool view::is_enabled() const noexcept
     {
         return m_is_enabled;
+    }
+
+    void view::set_focusable(bool enabled) noexcept
+    {
+        m_is_focusable = enabled;
+    }
+
+    bool view::is_focusable() const noexcept
+    {
+        return m_is_focusable;
+    }
+
+    bool view::has_focus() const noexcept
+    {
+        return m_has_focus;
+    }
+
+    void view::set_clickable(bool enabled) noexcept
+    {
+        m_is_clickable = enabled;
+        if (!enabled) {
+            m_is_clicked = false;
+        }
+    }
+
+    bool view::is_clickable() const noexcept
+    {
+        return m_is_clickable;
+    }
+
+    bool view::is_clicked() const noexcept
+    {
+        return m_is_clicked;
+    }
+
+    void view::set_style(const base_style& style) noexcept
+    {
+        m_style = style;
+    }
+
+    const base_style& view::style() const noexcept
+    {
+        return m_style;
     }
 
     void view::set_size(math::vec2 size) noexcept
@@ -194,16 +241,17 @@ namespace tavros::ui
             child.draw(ctx);
         }
 
+        auto& r = ctx.ui_renderer();
+
         const auto& dbg = ctx.debug_info();
+
+        auto cb = content_box();
+        auto pb = padding_box();
+        auto bb = border_box();
+        auto mb = margin_box();
+
         if (dbg.debug_draw) {
-            auto& r = ctx.ui_renderer();
-
             if (m_is_entered) {
-                auto cb = content_box();
-                auto pb = padding_box();
-                auto bb = border_box();
-                auto mb = margin_box();
-
                 if (!cb.is_empty()) {
                     r.quad(cb).fill_color(dbg.content_box_color).draw();
                 }
@@ -225,11 +273,65 @@ namespace tavros::ui
             auto ib = m_border_box.shrinked(static_cast<float>(dbg.hit_box_line_thickness * 0.5));
             r.quad(ob).cut_quad(ib).fill_color(dbg.hit_box_color).draw();
         }
+
+
+        const auto state = make_widget_state(is_enabled(), is_clicked(), m_is_entered);
+
+        if (m_has_focus) {
+            r.rect(bb.expanded(4.0f), m_border_radius + 4.0f)
+                .shadow(0.0f, 4.0f)
+                .fill_color(0x50FFFF00)
+                .cut_rect(bb.expanded(4.0f), m_border_radius + 2.0f)
+                .draw();
+        } else {
+            const auto os_c = m_style.inner_shadow.get(state);
+            if (m_style.outer_shadow_radius > 0.0f && os_c.a > 0) {
+                r.rect(bb, m_border_radius)
+                    .shadow(m_style.outer_shadow_bias, m_style.outer_shadow_radius)
+                    .fill_color(os_c)
+                    .cut_rect(bb, m_border_radius)
+                    .draw();
+            }
+        }
+
+        const auto bg_c = m_style.background.get(state);
+        if (bg_c.a > 0) {
+            r.rect(bb, m_border_radius)
+                .fill_color(bg_c)
+                .draw();
+        }
+
+        const auto b_c = m_style.border.get(state);
+        if (bg_c.a > 0) {
+            r.rect(bb, m_border_radius)
+                .cut_rect(bb.shrinked(m_border), geometry::to_inner_radius(m_border_radius, m_border))
+                .fill_color(b_c)
+                .draw();
+        }
+
+        const auto is_c = m_style.inner_shadow.get(state);
+        if (m_style.outer_shadow_radius > 0.0f && is_c.a > 0) {
+            r.rect(bb, m_border_radius)
+                .shadow(m_style.outer_shadow_bias, m_style.outer_shadow_radius)
+                .fill_color(is_c)
+                .cut_rect(bb, m_border_radius)
+                .draw();
+        }
     }
 
     bool view::hit_test(math::vec2 pos) const noexcept
     {
         return m_border_box.contains_point(pos);
+    }
+
+    void view::on_focus_gained()
+    {
+        m_has_focus = true;
+    }
+
+    void view::on_focus_lost()
+    {
+        m_has_focus = false;
     }
 
     void view::on_mouse_down(const mouse_button_event_args&)
@@ -268,6 +370,11 @@ namespace tavros::ui
 
     void view::on_key_press(const key_press_event_args&)
     {
+    }
+
+    button_view* view::as_button() noexcept
+    {
+        return nullptr;
     }
 
     math::vec2 view::limit_border_box_size(math::vec2 border_box_size) const noexcept

@@ -297,7 +297,7 @@ namespace tavros::renderer::rhi
         GL_CALL(glBindVertexArray(vao));
     }
 
-    void command_queue_opengl::bind_vertex_buffers(core::buffer_view<const bind_buffer_info> buffers)
+    void command_queue_opengl::bind_vertex_buffers(core::buffer_view<const vertex_buffer_binding> buffers)
     {
         auto* p = m_device->get_resources()->find(m_current_pipeline);
         if (!p) {
@@ -351,13 +351,13 @@ namespace tavros::renderer::rhi
         }
     }
 
-    void command_queue_opengl::bind_index_buffer(const bind_index_buffer_info& info)
+    void command_queue_opengl::bind_index_buffer(const index_buffer_binding& buffer)
     {
-        auto* b = m_device->get_resources()->find(info.buffer);
+        auto* b = m_device->get_resources()->find(buffer.buffer);
         if (!b) {
             ::logger.error(
                 "Failed to bind index buffer: buffer {} not found",
-                info.buffer
+                buffer.buffer
             );
             return;
         }
@@ -365,13 +365,13 @@ namespace tavros::renderer::rhi
         if (b->info.usage != buffer_usage::index) {
             ::logger.error(
                 "Failed to bind index buffer: buffer {} not an index buffer",
-                info.buffer
+                buffer.buffer
             );
             return;
         }
 
-        m_current_index_buffer = info.buffer;
-        m_current_index_buffer_format = info.format;
+        m_current_index_buffer = buffer.buffer;
+        m_current_index_buffer_format = buffer.format;
 
         GL_CALL(glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, b->buffer_obj));
     }

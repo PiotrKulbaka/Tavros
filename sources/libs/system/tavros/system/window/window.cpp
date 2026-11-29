@@ -124,6 +124,12 @@ namespace tavros::system
         return m_wnd->get_size(true);
     }
 
+    float window::dpi() const noexcept
+    {
+        CHECK_WINDOW_HANDLE_R(0.0f);
+        return m_wnd->dpi();
+    }
+
     void window::set_enabled(bool enable)
     {
         CHECK_WINDOW_HANDLE();
@@ -225,6 +231,10 @@ namespace tavros::system
     }
 
     void window::on_key_press(key_event_args&)
+    {
+    }
+
+    void window::on_dpi_changed(dpi_event_args& e)
     {
     }
 

@@ -13,7 +13,7 @@ namespace tavros::renderer::rhi
     /**
      * @brief Provides information for buffer base binding.
      */
-    struct bind_buffer_info
+    struct vertex_buffer_binding
     {
         /// Vertex buffer handle
         buffer_handle buffer;
@@ -25,7 +25,7 @@ namespace tavros::renderer::rhi
     /**
      * Provides information for index buffer binding.
      */
-    struct bind_index_buffer_info
+    struct index_buffer_binding
     {
         /// Index buffer handle
         buffer_handle buffer;

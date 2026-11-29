@@ -56,14 +56,14 @@ namespace tavros::renderer::rhi
          * @param buffers A view over buffer binding descriptions, defining buffers,
          *                binding indices, offsets, and strides.
          */
-        virtual void bind_vertex_buffers(core::buffer_view<const bind_buffer_info> buffers) = 0;
+        virtual void bind_vertex_buffers(core::buffer_view<const vertex_buffer_binding> buffers) = 0;
 
         /**
          * @brief Bind an index buffer to the current command context.
          *
          * @param info Index buffer information to bind.
          */
-        virtual void bind_index_buffer(const bind_index_buffer_info& info) = 0;
+        virtual void bind_index_buffer(const index_buffer_binding& buffer) = 0;
 
         /**
          * @brief Binds one or more shader buffer resources for use in subsequent draw calls.

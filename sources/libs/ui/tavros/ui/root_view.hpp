@@ -7,7 +7,7 @@
 namespace tavros::ui
 {
 
-    class root_view
+    class root_view : core::noncopyable
     {
     public:
         root_view(core::shared_ptr<renderer::render_system> rs);
@@ -17,6 +17,11 @@ namespace tavros::ui
         void set_root(view* root) noexcept
         {
             m_root = root;
+        }
+
+        void set_dpi(float dpi) noexcept
+        {
+            m_ctx.set_dpi(dpi);
         }
 
         void process_input(input::event_args_queue_view events) noexcept;
@@ -41,6 +46,8 @@ namespace tavros::ui
         view* m_hovered = nullptr;        // Currently hovered view (by mouse)
         view* m_keyboard_focus = nullptr; // Currently focused view (by keyboard)
         bool  m_is_active = false;        // Whether the application is active (receiving input)
+
+        ui_context m_ctx;
     };
 
 } // namespace tavros::ui

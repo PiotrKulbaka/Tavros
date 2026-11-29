@@ -34,8 +34,6 @@ struct brush_t
 
 layout(std430, binding = 1) buffer PaintBuffer
 {
-    uint size;     // Size of paints[]
-    uint reserved; // Reserved for future
     color_stop_t paints[];
 } paint_buffer;
 
@@ -46,12 +44,23 @@ color_stop_t fetch_stop(const in brush_t b, uint i)
     return paint_buffer.paints[b.first + i];
 }
 
+vec4 mix_stops(color_stop_t a, color_stop_t b, float t)
+{
+    float denom = max(b.stop - a.stop, 1e-6);
+    float local_t = clamp((t - a.stop) / denom, 0.0, 1.0);
+
+    vec4 c0 = unpackUnorm4x8(a.packed_color);
+    vec4 c1 = unpackUnorm4x8(b.packed_color);
+
+    return mix(c0, c1, local_t);
+}
+
 float apply_repeating(float t, uint mode)
 {
     if (mode == BRUSH_REPEAT_REPEAT) {
         return fract(t);
     } else if (mode == BRUSH_REPEAT_MIRROR) {
-        float tt = fract(t * 0.5) * 2.0;
+        float tt = mod(t, 2.0);
         return 1.0 - abs(tt - 1.0);
     }
 
@@ -90,32 +99,39 @@ vec4 sample_brush(const in brush_t b, const in vec2 p)
 
     uint repeat_mode = (b.flags & BRUSH_REPEATING_MASK) >> BRUSH_REPEATING_SHIFT;
     t = apply_repeating(t, repeat_mode);
+    
+    color_stop_t first = fetch_stop(b, 0u);
+    color_stop_t last  = fetch_stop(b, b.num - 1u);
 
-    uint num = b.num;
-
-    color_stop_t first_stop = fetch_stop(b, 0u);
-    color_stop_t last_stop  = fetch_stop(b, num - 1u);
-
-    if (repeat_mode == BRUSH_REPEAT_REPEAT && (t < first_stop.stop || t > last_stop.stop)) {
-
-        float span = (first_stop.stop + 1.0) - last_stop.stop;
-        span = max(span, 1e-6);
-
-        float local_t = (t > last_stop.stop)
-            ? (t - last_stop.stop) / span
-            : (t + 1.0 - last_stop.stop) / span;
-
-        vec4 c0 = unpackUnorm4x8(last_stop.packed_color);
-        vec4 c1 = unpackUnorm4x8(first_stop.packed_color);
-
-        return mix(c0, c1, local_t);
+    // REPEAT:
+    // Interpolate between the last and first stops across the cycle boundary.
+    if (repeat_mode == BRUSH_REPEAT_REPEAT) {
+        if (t < first.stop) {
+            last.stop -= 1.0;
+            return mix_stops(last, first, t);
+        }
+        if (t > last.stop) {
+            first.stop += 1.0;
+            return mix_stops(last, first, t);
+        }
+    } else {
+        // CLAMP / MIRROR:
+        // Extend edge colors instead of extrapolating them.
+        if (t <= first.stop) {
+            return unpackUnorm4x8(first.packed_color);
+        }
+        if (t >= last.stop) {
+            return unpackUnorm4x8(last.packed_color);
+        }
     }
 
+    // Find neighboring stops.
     uint lo = 0u;
-    uint hi = num - 1u;
+    uint hi = b.num - 1u;
 
     while (hi - lo > 1u) {
         uint mid = (lo + hi) >> 1u;
+
         if (fetch_stop(b, mid).stop <= t) {
             lo = mid;
         } else {
@@ -124,15 +140,9 @@ vec4 sample_brush(const in brush_t b, const in vec2 p)
     }
 
     color_stop_t s0 = fetch_stop(b, lo);
-    color_stop_t s1 = fetch_stop(b, lo + 1u);
+    color_stop_t s1 = fetch_stop(b, hi);
 
-    float denom = max(s1.stop - s0.stop, 1e-6);
-    float local_t = (t - s0.stop) / denom;
-
-    vec4 c0 = unpackUnorm4x8(s0.packed_color);
-    vec4 c1 = unpackUnorm4x8(s1.packed_color);
-
-    return mix(c0, c1, local_t);
+    return mix_stops(s0, s1, t);
 }
 
 #endif // _TAV_BRUSH_GLSL_

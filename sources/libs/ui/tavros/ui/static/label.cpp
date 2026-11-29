@@ -1,5 +1,7 @@
 #include <tavros/ui/static/label.hpp>
 
+#include <tavros/ui/visual/text_draw.hpp>
+
 namespace tavros::ui
 {
 
@@ -9,8 +11,8 @@ namespace tavros::ui
         , m_dirty_font(true)
         , m_dirty_text(true)
         , m_is_word_wrap_enabled(false)
+        , m_font_size(11.0f)
         , m_str(name)
-        , m_text_layout(0.0f, 0.0f, 0.0f, 0.0f)
         , m_text()
     {
     }
@@ -33,7 +35,8 @@ namespace tavros::ui
 
     void label_view::set_font_size(float size) noexcept
     {
-        m_text.set_font_size(size);
+        m_font_size = size;
+        m_dirty_font = true;
     }
 
     void label_view::set_text_color(math::color32 color) noexcept
@@ -65,6 +68,7 @@ namespace tavros::ui
                 fnt = ctx.render_system().resource_manager()->default_font();
             }
             m_text.set_font(fnt);
+            m_text.set_font_size(ctx.pt_to_px(m_font_size));
             m_dirty_font = false;
         }
 
@@ -81,10 +85,10 @@ namespace tavros::ui
         const auto content_avail = resolve_content_avail(available_border_box_size);
 
         m_text.set_line_wrap_width(m_is_word_wrap_enabled ? content_avail.width : -1.0f);
-        m_text_layout = m_text.layout();
+        const auto layout = m_text.layout();
 
         // Converting measured content to the final border-box of the desired size + clamp
-        return resolve_desired_size(m_text_layout.size());
+        return resolve_desired_size(layout.size());
     }
 
     core::string_view label_view::text() const noexcept
@@ -101,34 +105,10 @@ namespace tavros::ui
     {
         view::draw(ctx);
 
-        const auto sc = padding_box();
-
-        auto text_layout = m_text.layout();
-
         auto& r = ctx.ui_renderer();
-
-        auto cb = content_box();
-        auto tex = ctx.render_system().resource_manager()->fonts_texture();
-
+        auto  cb = content_box();
         r.push_scissor_rect(cb);
-
-        m_text.text().view<const renderer::glyph_c, const renderer::atlas_rect_t, const renderer::rect_layout_c, const renderer::position2d_c, const renderer::glyph_style_c>().each(
-            [&](const auto& g, const auto& ar, const auto& l, const auto& p, const auto& st) {
-                const auto size = l.value.size();
-                const auto pos = math::vec2(p.value.x + l.value.left, p.value.y + l.value.top) + cb.min;
-                const auto glyph_bounds = geometry::aabb2(pos.x, pos.y, pos.x + size.width, pos.y + size.height);
-
-                r.sdf(glyph_bounds, tex, math::vec4(ar.left, ar.top, ar.width, ar.height), g.sdf_pad_pix)
-                    .fill_color(0x80000000)
-                    .shadow(0.0, 4.0f)
-                    .draw();
-
-                r.sdf(glyph_bounds, tex, math::vec4(ar.left, ar.top, ar.width, ar.height), g.sdf_pad_pix)
-                    .fill_color(st.fill_color)
-                    .draw();
-            }
-        );
-
+        draw_text(ctx, m_text, cb.min);
         r.pop_scissor_rect();
     }
 

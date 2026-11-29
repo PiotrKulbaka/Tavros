@@ -42,7 +42,7 @@ namespace tavros::math
         /**
          * @brief Initializes the color from uint32 color.
          *
-         * @param rgba Red Green Blue and Alpha channels.
+         * @param rgba Red Green Blue and Alpha channels or 0xAABBGGRR.
          */
         constexpr color32(uint32 rgba) noexcept
             : packed(rgba)
@@ -127,5 +127,53 @@ namespace tavros::math
     };
 
     static_assert(sizeof(color32) == 4);
+
+
+    namespace colors
+    {
+        // Basic colors (CSS)
+        inline constexpr color32 k_black{0xFF000000};
+        inline constexpr color32 k_silver{0xFFC0C0C0};
+        inline constexpr color32 k_gray{0xFF808080};
+        inline constexpr color32 k_white{0xFFFFFFFF};
+        inline constexpr color32 k_maroon{0xFF000080};
+        inline constexpr color32 k_red{0xFF0000FF};
+        inline constexpr color32 k_purple{0xFF800080};
+        inline constexpr color32 k_fuchsia{0xFFFF00FF};
+        inline constexpr color32 k_green{0xFF008000};
+        inline constexpr color32 k_lime{0xFF00FF00};
+        inline constexpr color32 k_olive{0xFF008080};
+        inline constexpr color32 k_yellow{0xFF00FFFF};
+        inline constexpr color32 k_navy{0xFF800000};
+        inline constexpr color32 k_blue{0xFFFF0000};
+        inline constexpr color32 k_teal{0xFF808000};
+        inline constexpr color32 k_aqua{0xFFFFFF00};
+
+        // Neutral colors
+        inline constexpr color32 k_off_white{0xFFF5F5F5};
+        inline constexpr color32 k_gainsboro{0xFFDCDCDC};
+        inline constexpr color32 k_dark_gray{0xFFA9A9A9};
+        inline constexpr color32 k_dim_gray{0xFF696969};
+        inline constexpr color32 k_charcoal{0xFF404040};
+        inline constexpr color32 k_dark_charcoal{0xFF2F2F2F};
+        inline constexpr color32 k_nero{0xFF1C1C1C};
+        inline constexpr color32 k_beige{0xFFF5F5DC};
+
+        // Accent colors
+        inline constexpr color32 k_azure{0xFFF6823B};
+        inline constexpr color32 k_indigo{0xFFF16663};
+        inline constexpr color32 k_amethyst{0xFFF65C8B};
+        inline constexpr color32 k_cyan{0xFFD4B606};
+        inline constexpr color32 k_turquoise{0xFFA6B814};
+        inline constexpr color32 k_pink{0xFF9948EC};
+
+        // Additional accent colors
+        inline constexpr color32 k_cerulean{0xFFE9A50E};
+        inline constexpr color32 k_chartreuse{0xFF16CC84};
+        inline constexpr color32 k_tangerine{0xFF1687F9};
+        inline constexpr color32 k_mauve{0xFFF979E8};
+        inline constexpr color32 k_phlox{0xFFF044D9};
+        inline constexpr color32 k_vermilion{0xFF3442E3};
+    } // namespace colors
 
 } // namespace tavros::math

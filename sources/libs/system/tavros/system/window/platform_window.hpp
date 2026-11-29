@@ -28,6 +28,7 @@ namespace tavros::system
         virtual math::ipoint2 get_position() const = 0;
         virtual void          set_size(int32 width, int32 height, bool client_rect) = 0;
         virtual math::isize2  get_size(bool client_rect) const = 0;
+        virtual float         dpi() const noexcept = 0;
 
         virtual void set_enabled(bool enable) = 0;
         virtual bool is_enabled() const = 0;

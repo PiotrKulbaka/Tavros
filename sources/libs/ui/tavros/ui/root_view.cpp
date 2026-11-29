@@ -63,6 +63,7 @@ namespace tavros::ui
 
     root_view::root_view(core::shared_ptr<renderer::render_system> rs)
         : m_rs(std::move(rs))
+        , m_ctx(m_rs)
     {
     }
 
@@ -76,9 +77,7 @@ namespace tavros::ui
             return;
         }
 
-        ui_context ctx(m_rs);
-
-        traverse_preorder(m_root, [&](auto* n) { return n->is_enabled(); }, [&](auto* n) { n->resolve(ctx); });
+        traverse_preorder(m_root, [&](auto* n) { return n->is_enabled(); }, [&](auto* n) { n->resolve(m_ctx); });
     }
 
     void root_view::process_input(input::event_args_queue_view events) noexcept
@@ -107,6 +106,18 @@ namespace tavros::ui
                 break;
 
             case input::event_type::mouse_down: {
+                if (e.button == mouse_button::left) {
+                    if (m_keyboard_focus != m_hovered) {
+                        if (m_keyboard_focus) {
+                            m_keyboard_focus->on_focus_lost();
+                        }
+                    }
+                    m_keyboard_focus = m_hovered;
+                    if (m_keyboard_focus) {
+                        m_keyboard_focus->on_focus_gained();
+                    }
+                }
+
                 mouse_button_event_args a;
                 a.button = e.button;
                 a.pos = e.vec;
@@ -147,7 +158,7 @@ namespace tavros::ui
                 keyboard_key_event_args a;
                 a.key = e.key;
                 a.time_us = e.time_us;
-                if (m_keyboard_focus) {
+                if (e.key != keyboard_key::none && m_keyboard_focus) {
                     m_keyboard_focus->on_key_down(a);
                 }
             } break;
@@ -166,8 +177,11 @@ namespace tavros::ui
                 keyboard_key_event_args a;
                 a.key = e.key;
                 a.time_us = e.time_us;
-                if (m_keyboard_focus) {
+                if (e.key != keyboard_key::none && m_keyboard_focus) {
                     m_keyboard_focus->on_key_up(a);
+                }
+                if (e.key == keyboard_key::k_F2) {
+                    m_ctx.debug_info().debug_draw = !m_ctx.debug_info().debug_draw;
                 }
             } break;
 
@@ -215,9 +229,9 @@ namespace tavros::ui
         if (!m_root) {
             return;
         }
-        ui_context ctx(m_rs);
-        m_root->draw(ctx);
-        m_rs->add_data(renderer::fd_ui_draw_data{std::move(ctx.ui_renderer().take())});
+
+        m_root->draw(m_ctx);
+        m_rs->add_data(renderer::fd_ui_draw_data{std::move(m_ctx.ui_renderer().take())});
     }
 
     void root_view::mouse_down(const mouse_button_event_args& e) noexcept

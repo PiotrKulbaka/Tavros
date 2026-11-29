@@ -110,6 +110,11 @@ namespace tavros::system
         math::isize2 client_size() const;
 
         /**
+         * @brief Returns the DPI of the monitor on which the current window is located.
+         */
+        float dpi() const noexcept;
+
+        /**
          * @brief Enables or disables the window.
          * @param enable True to enable, false to disable.
          */
@@ -234,6 +239,12 @@ namespace tavros::system
          * @param e Key event arguments.
          */
         virtual void on_key_press(key_event_args& e);
+
+        /**
+         * @brief Called when a DPI changed.
+         * @param e DPI event args
+         */
+        virtual void on_dpi_changed(dpi_event_args& e);
 
     private:
         // Platform-specific window implementation

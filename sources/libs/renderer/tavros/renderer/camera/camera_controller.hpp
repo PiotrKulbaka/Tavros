@@ -56,6 +56,8 @@ namespace tavros::renderer
          */
         void set_pivot(const math::vec3& pivot) noexcept;
 
+        math::vec3 pivot() const noexcept;
+
         /**
          * @brief Sets camera orientation.
          *

@@ -15,6 +15,14 @@ namespace tavros::math
     {
     public:
         /**
+         * @brief Constructs an empty angle.
+         */
+        constexpr explicit angle() noexcept
+            : m_radians(0.0f)
+        {
+        }
+
+        /**
          * @brief Constructs an angle from a value in radians.
          *
          * @param radians Angle value in radians.

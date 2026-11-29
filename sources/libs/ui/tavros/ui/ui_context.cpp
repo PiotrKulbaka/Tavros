@@ -31,4 +31,9 @@ namespace tavros::ui
         return m_debug_info;
     }
 
+    debug_draw_info& ui_context::debug_info() noexcept
+    {
+        return m_debug_info;
+    }
+
 } // namespace tavros::ui

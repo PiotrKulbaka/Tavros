@@ -36,9 +36,9 @@ namespace tavros::renderer
         core::vector<uint32>           m_order;
         core::vector<draw_call_t>      m_draws;
 
-        rhi::bind_buffer_info m_bind_buffers[4];
-        rhi::buffer_binding   m_vertex_buffer_view;
-        rhi::texture_handle   m_white_tex;
+        rhi::vertex_buffer_binding m_bind_buffers[4];
+        rhi::buffer_binding        m_vertex_buffer_view;
+        rhi::texture_handle        m_white_tex;
     };
 
 } // namespace tavros::renderer

@@ -25,6 +25,11 @@ namespace tavros::sandbox
             m_controller.set_pivot(pos);
         }
 
+        math::vec3 pivot() const noexcept
+        {
+            return m_controller.pivot();
+        }
+
         void set_orientation(const math::quat& orientation) noexcept
         {
             m_controller.set_orientation(orientation);
@@ -83,6 +88,13 @@ namespace tavros::sandbox
         void set_orbit_dist(float dist) noexcept
         {
             m_controller.set_zoom(dist);
+        }
+
+        void rotate(const math::vec2& delta) noexcept
+        {
+            if (!m_fly) {
+                m_controller.rotate(delta * k_mouse_sensitivity);
+            }
         }
 
         const renderer::camera& camera() const noexcept

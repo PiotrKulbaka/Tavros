@@ -87,8 +87,8 @@ namespace tavros::renderer
     {
         fill_pattern_type type = fill_pattern_type::rect;
         math::angle       angle;
-        float             size0;
-        float             size1;
+        float             size0 = 0.0f;
+        float             size1 = 0.0f;
     };
 
     struct sprite_draw_t
@@ -182,7 +182,7 @@ namespace tavros::renderer
         core::item_view<draw_shape_t>   draw_shape;
         core::item_view<draw_shape_t>   cut_shape;
         core::item_view<scissor_rect_t> scissor;
-        int32                           z_order;
+        int32                           z_order = 0;
     };
 
     using ui_render_data_types = core::type_list<

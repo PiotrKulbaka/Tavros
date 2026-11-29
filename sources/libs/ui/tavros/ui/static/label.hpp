@@ -41,11 +41,9 @@ namespace tavros::ui
         bool                m_dirty_font;
         bool                m_dirty_text;
         bool                m_is_word_wrap_enabled;
+        float               m_font_size;
         core::string        m_str;
-        geometry::aabb2     m_text_layout;
         renderer::rich_text m_text;
-
-        float t = 0.0f;
     };
 
 

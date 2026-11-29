@@ -92,7 +92,7 @@ namespace
 
     tavros::core::logger logger("ui_render_pass");
 
-    constexpr uint32 k_gradient_repeating_shift = 4;
+    constexpr uint32 k_gradient_repeating_shift = 8;
     constexpr uint32 k_has_sprite_flag = 0x01;
     constexpr uint32 k_sdf_max_pad_size = 0xFFFF;
     constexpr uint32 k_sdf_shift = 16;

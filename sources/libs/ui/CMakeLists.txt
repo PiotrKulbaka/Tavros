@@ -12,6 +12,7 @@ tavros_add_library(
             tav_core
             tav_input
             tav_renderer
+            tav_system
             stb
     LIB_DEFINES
 )

@@ -89,4 +89,13 @@ namespace tavros::system
         const char** files = nullptr;   /// Null-terminated list of dropped file paths.
     };
 
+    /**
+     * @brief Contains information about a file drop event.
+     */
+    struct dpi_event_args
+    {
+        uint64 event_time_us = 0; /// Event timestamp in microseconds (use application::highp_time_us() for current time).
+        float  dpi = 0.0f;        /// New DPI
+    };
+
 } // namespace tavros::system

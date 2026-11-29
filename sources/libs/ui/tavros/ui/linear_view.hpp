@@ -92,9 +92,9 @@ namespace tavros::ui
             return limit_border_box_size(total);
         }
 
-        void arrange(geometry::aabb2 padding_box_bounds) noexcept override
+        void arrange(geometry::aabb2 border_box_bounds) noexcept override
         {
-            view::arrange(padding_box_bounds);
+            view::arrange(border_box_bounds);
             auto  cb = content_box();
             float cursor = (m_content_orient == content_orient::vertical) ? cb.top : cb.left;
 

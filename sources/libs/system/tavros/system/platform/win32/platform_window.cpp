@@ -126,10 +126,18 @@ namespace tavros::system::win32
 
     platform_window::platform_window(tavros::core::string_view name)
         : m_hWnd(nullptr)
+        , m_cb_listener(nullptr)
         , m_mouse_entered(false)
+        , m_dpi(0.0f)
     {
         increase_windows_count();
         register_main_windowclass();
+
+        const auto context = GetThreadDpiAwarenessContext();
+        const auto awareness = GetAwarenessFromDpiAwarenessContext(context);
+        if (awareness == DPI_AWARENESS_UNAWARE || awareness == DPI_AWARENESS_SYSTEM_AWARE) {
+            SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        }
 
         auto hWnd = CreateWindowEx(
             WS_EX_ACCEPTFILES,
@@ -150,6 +158,9 @@ namespace tavros::system::win32
             ::logger.info("Window {} created", fmt::styled_text(name));
             SetWindowLongPtr(hWnd, GWLP_USERDATA, reinterpret_cast<uint64>(this));
             m_hWnd = hWnd;
+
+            const UINT dpi = GetDpiForWindow(hWnd);
+            m_dpi = static_cast<float>(dpi);
         } else {
             ::logger.error("Failed to create window {}", fmt::styled_text(name));
         }
@@ -254,6 +265,11 @@ namespace tavros::system::win32
             ::logger.error("Failed to get window size: {}", last_win_error_str());
         }
         return math::isize2();
+    }
+
+    float platform_window::dpi() const noexcept
+    {
+        return m_dpi;
     }
 
     void platform_window::set_enabled(bool enable)
@@ -584,6 +600,14 @@ namespace tavros::system::win32
             kargs = create_char_event_args(wParam, lParam);
             if (auto* c = m_cb_listener) {
                 c->on_key_press(kargs);
+            }
+            return 0;
+
+        case WM_DPICHANGED:
+            m_dpi = static_cast<float>(LOWORD(wParam));
+            if (auto* c = m_cb_listener) {
+                dpi_event_args e{m_dpi};
+                c->on_dpi_changed(e);
             }
             return 0;
         }
