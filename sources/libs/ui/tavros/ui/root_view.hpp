@@ -3,6 +3,7 @@
 #include <tavros/renderer/render_system.hpp>
 #include <tavros/ui/base.hpp>
 #include <tavros/ui/view.hpp>
+#include <tavros/ui/input/input_router.hpp>
 
 namespace tavros::ui
 {
@@ -35,19 +36,14 @@ namespace tavros::ui
         void draw();
 
     private:
-        void mouse_down(const mouse_button_event_args& e) noexcept;
-        void mouse_move(const mouse_move_event_args& e) noexcept;
-        void mouse_up(const mouse_button_event_args& e) noexcept;
-
-    private:
         core::shared_ptr<renderer::render_system> m_rs;
 
-        view* m_root = nullptr;           // Always created automatically
-        view* m_hovered = nullptr;        // Currently hovered view (by mouse)
-        view* m_keyboard_focus = nullptr; // Currently focused view (by keyboard)
-        bool  m_is_active = false;        // Whether the application is active (receiving input)
+        view* m_root = nullptr;    // Always created automatically
+        bool  m_is_active = false; // Whether the application is active (receiving input)
 
         ui_context m_ctx;
+
+        input_router m_input_router;
     };
 
 } // namespace tavros::ui

@@ -59,10 +59,10 @@ namespace tavros::ui
         void       update(float dt) override;
         void       draw(ui_context& ctx) override;
 
-        void on_mouse_down(const mouse_button_event_args& e) override;
+        void on_mouse_down(const mouse_up_event_args& e) override;
         void on_mouse_move(const mouse_move_event_args& e) override;
         void on_mouse_wheel(const mouse_wheel_event_args& e) override;
-        void on_key_down(const keyboard_key_event_args& e) override;
+        void on_key_down(const keyboard_key_down_event_args& e) override;
 
     private:
         struct row_t

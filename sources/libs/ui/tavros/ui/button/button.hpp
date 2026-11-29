@@ -35,10 +35,10 @@ namespace tavros::ui
         math::vec2 measure(math::vec2 available_border_box_size) noexcept override;
         void       draw(ui_context& ctx) override;
 
-        void on_mouse_down(const mouse_button_event_args& e) override;
-        void on_mouse_up(const mouse_button_event_args& e) override;
-        void on_key_down(const keyboard_key_event_args& e) override;
-        void on_key_up(const keyboard_key_event_args& e) override;
+        void on_mouse_down(const mouse_down_event_args& e) override;
+        void on_mouse_up(const mouse_up_event_args& e) override;
+        void on_key_down(const keyboard_key_down_event_args& e) override;
+        void on_key_up(const keyboard_key_up_event_args& e) override;
         void on_focus_gained() override;
         void on_focus_lost() override;
 

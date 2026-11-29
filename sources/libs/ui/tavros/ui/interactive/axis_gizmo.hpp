@@ -45,9 +45,9 @@ namespace tavros::ui
         void       draw(ui_context& ctx) override;
         bool       hit_test(math::vec2 pos) const noexcept override;
 
-        void on_mouse_down(const mouse_button_event_args& e) override;
+        void on_mouse_down(const mouse_down_event_args& e) override;
         void on_mouse_move(const mouse_move_event_args& e) override;
-        void on_mouse_up(const mouse_button_event_args& e) override;
+        void on_mouse_up(const mouse_up_event_args& e) override;
 
     private:
         struct axis_end

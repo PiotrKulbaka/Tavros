@@ -11,12 +11,12 @@ namespace tavros::ui
         constexpr float k_rows_per_notch = 3.0f;
 
         // Adapt these four to your event args
-        bool is_primary_button(const mouse_button_event_args& e) noexcept
+        bool is_primary_button(const mouse_down_event_args& e) noexcept
         {
             return e.button == mouse_button::left;
         }
 
-        math::vec2 event_pos(const mouse_button_event_args& e) noexcept
+        math::vec2 event_pos(const mouse_down_event_args& e) noexcept
         {
             return e.pos;
         }
@@ -272,7 +272,7 @@ namespace tavros::ui
         r.pop_scissor_rect();
     }
 
-    void tree_view::on_mouse_down(const mouse_button_event_args& e)
+    void tree_view::on_mouse_down(const mouse_down_event_args& e)
     {
         if (!is_enabled() || !is_primary_button(e)) {
             return;
@@ -325,7 +325,7 @@ namespace tavros::ui
         clamp_scroll();
     }
 
-    void tree_view::on_key_down(const keyboard_key_event_args& e)
+    void tree_view::on_key_down(const keyboard_key_down_event_args& e)
     {
         if (!is_enabled()) {
             return;

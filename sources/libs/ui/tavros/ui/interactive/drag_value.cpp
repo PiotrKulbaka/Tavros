@@ -10,12 +10,12 @@ namespace tavros::ui
         constexpr double k_fine_factor = 0.1; // Shift
 
         // Adapt these two to your event args
-        bool is_primary_button(const mouse_button_event_args& e) noexcept
+        bool is_primary_button(const mouse_down_event_args& e) noexcept
         {
             return e.button == mouse_button::left;
         }
 
-        math::vec2 event_pos(const mouse_button_event_args& e) noexcept
+        math::vec2 event_pos(const mouse_down_event_args& e) noexcept
         {
             return e.pos;
         }
@@ -201,7 +201,7 @@ namespace tavros::ui
         r.pop_scissor_rect();
     }
 
-    void drag_value_view::on_mouse_down(const mouse_button_event_args& e)
+    void drag_value_view::on_mouse_down(const mouse_down_event_args& e)
     {
         if (m_editing) {
             text_input_view::on_mouse_down(e);
@@ -251,7 +251,7 @@ namespace tavros::ui
         }
     }
 
-    void drag_value_view::on_mouse_up(const mouse_button_event_args& e)
+    void drag_value_view::on_mouse_up(const mouse_up_event_args& e)
     {
         if (m_editing) {
             text_input_view::on_mouse_up(e);
@@ -271,9 +271,17 @@ namespace tavros::ui
         }
     }
 
-    void drag_value_view::on_key_down(const keyboard_key_event_args& e)
+    void drag_value_view::on_key_down(const keyboard_key_down_event_args& e)
     {
-        set_modifier(e, true);
+        if (e.key == keyboard_key::k_lshift) {
+            m_shift[0] = true;
+        } else if (e.key == keyboard_key::k_rshift) {
+            m_shift[1] = true;
+        } else if (e.key == keyboard_key::k_lcontrol) {
+            m_ctrl[0] = true;
+        } else if (e.key == keyboard_key::k_rcontrol) {
+            m_ctrl[1] = true;
+        }
 
         if (!is_enabled()) {
             return;
@@ -302,9 +310,17 @@ namespace tavros::ui
         }
     }
 
-    void drag_value_view::on_key_up(const keyboard_key_event_args& e)
+    void drag_value_view::on_key_up(const keyboard_key_up_event_args& e)
     {
-        set_modifier(e, false);
+        if (e.key == keyboard_key::k_lshift) {
+            m_shift[0] = false;
+        } else if (e.key == keyboard_key::k_rshift) {
+            m_shift[1] = false;
+        } else if (e.key == keyboard_key::k_lcontrol) {
+            m_ctrl[0] = false;
+        } else if (e.key == keyboard_key::k_rcontrol) {
+            m_ctrl[1] = false;
+        }
 
         if (m_editing) {
             text_input_view::on_key_up(e);
@@ -352,19 +368,6 @@ namespace tavros::ui
         // An invalid input keeps the previous value
         if (const auto parsed = numeric_value::parse(text()); parsed && m_number.set_rounded(*parsed)) {
             notify(); // must be last
-        }
-    }
-
-    void drag_value_view::set_modifier(const keyboard_key_event_args& e, bool down) noexcept
-    {
-        if (e.key == keyboard_key::k_lshift) {
-            m_shift[0] = down;
-        } else if (e.key == keyboard_key::k_rshift) {
-            m_shift[1] = down;
-        } else if (e.key == keyboard_key::k_lcontrol) {
-            m_ctrl[0] = down;
-        } else if (e.key == keyboard_key::k_rcontrol) {
-            m_ctrl[1] = down;
         }
     }
 

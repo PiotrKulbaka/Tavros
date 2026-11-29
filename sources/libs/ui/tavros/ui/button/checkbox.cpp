@@ -7,14 +7,9 @@ namespace tavros::ui
 
     namespace
     {
-        bool is_primary_button(const mouse_button_event_args& e) noexcept
+        bool is_primary_button(const mouse_down_event_args& e) noexcept
         {
             return e.button == mouse_button::left;
-        }
-
-        bool is_activation_key(const keyboard_key_event_args& e) noexcept
-        {
-            return e.key == keyboard_key::k_enter || e.key == keyboard_key::k_space;
         }
 
         base_style unchecked_box_style() noexcept
@@ -226,14 +221,14 @@ namespace tavros::ui
         r.pop_scissor_rect();
     }
 
-    void checkbox_view::on_mouse_down(const mouse_button_event_args& e)
+    void checkbox_view::on_mouse_down(const mouse_down_event_args& e)
     {
         if (is_enabled() && is_primary_button(e)) {
             m_is_clicked = true;
         }
     }
 
-    void checkbox_view::on_mouse_up(const mouse_button_event_args& e)
+    void checkbox_view::on_mouse_up(const mouse_up_event_args& e)
     {
         if (!is_primary_button(e) || !m_is_clicked) {
             return;
@@ -247,16 +242,16 @@ namespace tavros::ui
         }
     }
 
-    void checkbox_view::on_key_down(const keyboard_key_event_args& e)
+    void checkbox_view::on_key_down(const keyboard_key_down_event_args& e)
     {
-        if (is_enabled() && is_activation_key(e)) {
+        if (is_enabled() && (e.key == keyboard_key::k_enter || e.key == keyboard_key::k_space)) {
             m_key_pressed = true;
         }
     }
 
-    void checkbox_view::on_key_up(const keyboard_key_event_args& e)
+    void checkbox_view::on_key_up(const keyboard_key_up_event_args& e)
     {
-        if (!is_activation_key(e) || !m_key_pressed) {
+        if (!(e.key == keyboard_key::k_enter || e.key == keyboard_key::k_space) || !m_key_pressed) {
             return;
         }
 

@@ -90,6 +90,7 @@ namespace app
         tavros::input::event_args a;
         a.button = e.button;
         a.type = tavros::input::event_type::mouse_down;
+        a.is_double_click = e.is_double_click;
         a.time_us = e.event_time_us;
         a.vec = tavros::math::vec2(static_cast<float>(e.pos.x), static_cast<float>(e.pos.y));
         m_event_queue.push_event(a);
@@ -127,6 +128,7 @@ namespace app
     void render_app_base::on_key_down(tavros::system::key_event_args& e)
     {
         tavros::input::event_args a;
+        a.repeats = e.repeats;
         a.type = tavros::input::event_type::key_down;
         a.time_us = e.event_time_us;
         a.key = e.key;
@@ -136,6 +138,7 @@ namespace app
     void render_app_base::on_key_up(tavros::system::key_event_args& e)
     {
         tavros::input::event_args a;
+        a.repeats = e.repeats;
         a.type = tavros::input::event_type::key_up;
         a.time_us = e.event_time_us;
         a.key = e.key;

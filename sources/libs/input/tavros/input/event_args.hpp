@@ -45,6 +45,9 @@ namespace tavros::input
         /// Mouse button (for mouse events)
         mouse_button button = mouse_button::none;
 
+        /// Is mouse double click
+        bool is_double_click = false;
+
         /// General-purpose 2D vector (e.g. position or delta)
         math::vec2 vec;
 
@@ -54,10 +57,10 @@ namespace tavros::input
         /// Timestamp of the event in microseconds
         uint64 time_us = 0;
 
-        // Key character (for key press)
+        /// Key character (for key press)
         int32 key_char = 0;
 
-        // Number of repeats (for key press)
+        /// Number of repeats (for key press)
         uint16 repeats = 0;
     };
 

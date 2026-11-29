@@ -21,6 +21,8 @@ set(TAV_UI_CROSSPLATFORM_SOURCES
     ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/button/radio_button.cpp
     ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/button/radio_button.hpp
 
+    ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/input/events.hpp
+    ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/input/input_router.cpp
     ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/input/input_router.hpp
 
     ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/interactive/axis_gizmo.cpp

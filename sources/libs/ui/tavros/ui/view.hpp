@@ -3,7 +3,9 @@
 #include <tavros/ui/base.hpp>
 #include <tavros/ui/ui_context.hpp>
 #include <tavros/ui/visual/style.hpp>
+#include <tavros/ui/input/events.hpp>
 #include <tavros/core/math.hpp>
+
 #include <tavros/core/containers/hierarchy.hpp>
 
 namespace tavros::ui
@@ -38,6 +40,12 @@ namespace tavros::ui
         void set_clickable(bool enabled) noexcept;
         bool is_clickable() const noexcept;
         bool is_clicked() const noexcept;
+
+        /// The view and all its parents are visible
+        bool is_shown() const noexcept;
+
+        /// The view and all its parents are visible and enabled
+        bool is_active() const noexcept;
 
         void              set_style(const base_style& style) noexcept;
         const base_style& style() const noexcept;
@@ -136,28 +144,37 @@ namespace tavros::ui
 
         // Input Events
         /** @brief Invoked when a mouse button is pressed while the pointer is over this view or captured by it. */
-        virtual void on_mouse_down(const mouse_button_event_args&);
+        virtual void on_mouse_down(const mouse_down_event_args&);
 
         /** @brief Invoked when the mouse pointer moves within this view or while captured by it. */
         virtual void on_mouse_move(const mouse_move_event_args&);
 
+        /// @brief
+        virtual void on_mouse_delta_move(const mouse_delta_move_event_args&);
+
         /** @brief Invoked when a mouse button is released over this view or while captured by it. */
-        virtual void on_mouse_up(const mouse_button_event_args&);
+        virtual void on_mouse_up(const mouse_up_event_args&);
+
+        /// @brief
+        virtual void on_mouse_click(const mouse_click_event_args&);
 
         /** @brief Invoked when the mouse wheel is scrolled while the pointer is over this view. */
         virtual void on_mouse_wheel(const mouse_wheel_event_args&);
 
+        /// @brief
+        virtual void on_mouse_capture_lost(const mouse_capture_lost_event_args&);
+
         /** @brief Invoked once when the mouse pointer enters `border_box` bounds (`m_is_entered` becomes `true`). */
-        virtual void on_mouse_enter();
+        virtual void on_mouse_enter(const mouse_enter_event_args&);
 
         /** @brief Invoked once when the mouse pointer leaves `border_box` bounds (`m_is_entered` becomes `false`). */
-        virtual void on_mouse_leave();
+        virtual void on_mouse_leave(const mouse_leave_event_args&);
 
         /** @brief Invoked when a keyboard key is pressed while this view holds input focus. */
-        virtual void on_key_down(const keyboard_key_event_args&);
+        virtual void on_key_down(const keyboard_key_down_event_args&);
 
         /** @brief Invoked when a keyboard key is released while this view holds input focus. */
-        virtual void on_key_up(const keyboard_key_event_args&);
+        virtual void on_key_up(const keyboard_key_up_event_args&);
 
         /** @brief Invoked when a character input event is generated while this view holds input focus. */
         virtual void on_key_press(const key_press_event_args&);

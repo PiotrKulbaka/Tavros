@@ -26,12 +26,12 @@ namespace tavros::ui
         constexpr const char* k_labels[6] = {"X", "-X", "Y", "-Y", "Z", "-Z"};
 
         // Adapt these three to your event args
-        bool is_primary_button(const mouse_button_event_args& e) noexcept
+        bool is_primary_button(const mouse_down_event_args& e) noexcept
         {
             return e.button == mouse_button::left;
         }
 
-        math::vec2 event_pos(const mouse_button_event_args& e) noexcept
+        math::vec2 event_pos(const mouse_down_event_args& e) noexcept
         {
             return e.pos;
         }
@@ -195,7 +195,7 @@ namespace tavros::ui
         return math::squared_length(pos - center()) <= r * r;
     }
 
-    void axis_gizmo_view::on_mouse_down(const mouse_button_event_args& e)
+    void axis_gizmo_view::on_mouse_down(const mouse_down_event_args& e)
     {
         if (!is_enabled() || !is_primary_button(e)) {
             return;
@@ -232,7 +232,7 @@ namespace tavros::ui
         }
     }
 
-    void axis_gizmo_view::on_mouse_up(const mouse_button_event_args& e)
+    void axis_gizmo_view::on_mouse_up(const mouse_up_event_args& e)
     {
         if (!is_primary_button(e) || !m_is_clicked) {
             return;

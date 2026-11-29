@@ -84,6 +84,32 @@ namespace tavros::ui
         return m_is_clicked;
     }
 
+    bool view::is_shown() const noexcept
+    {
+        const auto* n = this;
+        while (n) {
+            if (!n->is_visible()) {
+                return false;
+            }
+            n = n->parent();
+        }
+
+        return true;
+    }
+
+    bool view::is_active() const noexcept
+    {
+        const auto* n = this;
+        while (n) {
+            if (!n->is_visible() || !n->is_enabled()) {
+                return false;
+            }
+            n = n->parent();
+        }
+
+        return true;
+    }
+
     void view::set_style(const base_style& style) noexcept
     {
         m_style = style;
@@ -334,7 +360,7 @@ namespace tavros::ui
         m_has_focus = false;
     }
 
-    void view::on_mouse_down(const mouse_button_event_args&)
+    void view::on_mouse_down(const mouse_down_event_args&)
     {
     }
 
@@ -342,7 +368,15 @@ namespace tavros::ui
     {
     }
 
-    void view::on_mouse_up(const mouse_button_event_args&)
+    void view::on_mouse_delta_move(const mouse_delta_move_event_args&)
+    {
+    }
+
+    void view::on_mouse_up(const mouse_up_event_args&)
+    {
+    }
+
+    void view::on_mouse_click(const mouse_click_event_args& e)
     {
     }
 
@@ -350,21 +384,25 @@ namespace tavros::ui
     {
     }
 
-    void view::on_mouse_enter()
+    void view::on_mouse_capture_lost(const mouse_capture_lost_event_args&)
+    {
+    }
+
+    void view::on_mouse_enter(const mouse_enter_event_args&)
     {
         m_is_entered = true;
     }
 
-    void view::on_mouse_leave()
+    void view::on_mouse_leave(const mouse_leave_event_args&)
     {
         m_is_entered = false;
     }
 
-    void view::on_key_down(const keyboard_key_event_args&)
+    void view::on_key_down(const keyboard_key_down_event_args&)
     {
     }
 
-    void view::on_key_up(const keyboard_key_event_args&)
+    void view::on_key_up(const keyboard_key_up_event_args&)
     {
     }
 

@@ -51,9 +51,9 @@ namespace tavros::ui
         void       arrange(geometry::aabb2 border_box_bounds) noexcept override;
         void       draw(ui_context& ctx) override;
 
-        void on_mouse_down(const mouse_button_event_args& e) override;
+        void on_mouse_down(const mouse_down_event_args& e) override;
         void on_mouse_move(const mouse_move_event_args& e) override;
-        void on_mouse_up(const mouse_button_event_args& e) override;
+        void on_mouse_up(const mouse_up_event_args& e) override;
 
     private:
         struct panes_t
