@@ -93,7 +93,6 @@ namespace tavros::input
 
             case event_type::mouse_leave:
                 m_is_mouse_leaved = true;
-                ;
                 break;
 
             case event_type::mouse_move:
@@ -140,6 +139,9 @@ namespace tavros::input
 
             case event_type::deactivate:
                 m_is_active = false;
+                break;
+
+            case event_type::mouse_capture_lost:
                 break;
 
             default:

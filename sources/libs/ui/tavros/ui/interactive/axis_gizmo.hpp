@@ -47,7 +47,11 @@ namespace tavros::ui
 
         void on_mouse_down(const mouse_down_event_args& e) override;
         void on_mouse_move(const mouse_move_event_args& e) override;
+        void on_mouse_delta_move(const mouse_delta_move_event_args& e) override;
         void on_mouse_up(const mouse_up_event_args& e) override;
+        void on_mouse_click(const mouse_click_event_args& e) override;
+        void on_mouse_capture_lost(const mouse_capture_lost_event_args&) override;
+
 
     private:
         struct axis_end
@@ -74,6 +78,7 @@ namespace tavros::ui
         math::mat3          m_view_rotation;
         math::vec2          m_mouse_pos;
         math::vec2          m_press_pos;
+        math::vec2          m_drag_total;
         float               m_default_size = 0.0f;   // px
         float               m_drag_threshold = 0.0f; // px
         uint32              m_style_revision = 0;

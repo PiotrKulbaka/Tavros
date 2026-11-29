@@ -7,11 +7,6 @@ namespace tavros::ui
 
     namespace
     {
-        bool is_primary_button(const mouse_down_event_args& e) noexcept
-        {
-            return e.button == mouse_button::left;
-        }
-
         base_style unchecked_box_style() noexcept
         {
             return {
@@ -223,14 +218,14 @@ namespace tavros::ui
 
     void checkbox_view::on_mouse_down(const mouse_down_event_args& e)
     {
-        if (is_enabled() && is_primary_button(e)) {
+        if (is_enabled() && e.button == mouse_button::primary) {
             m_is_clicked = true;
         }
     }
 
     void checkbox_view::on_mouse_up(const mouse_up_event_args& e)
     {
-        if (!is_primary_button(e) || !m_is_clicked) {
+        if (e.button != mouse_button::primary || !m_is_clicked) {
             return;
         }
 

@@ -25,22 +25,6 @@ namespace tavros::ui
 
         constexpr const char* k_labels[6] = {"X", "-X", "Y", "-Y", "Z", "-Z"};
 
-        // Adapt these three to your event args
-        bool is_primary_button(const mouse_down_event_args& e) noexcept
-        {
-            return e.button == mouse_button::left;
-        }
-
-        math::vec2 event_pos(const mouse_down_event_args& e) noexcept
-        {
-            return e.pos;
-        }
-
-        math::vec2 event_pos(const mouse_move_event_args& e) noexcept
-        {
-            return e.pos;
-        }
-
         // depth [-1..-0.2] -> alpha [0.2..1.0]
         uint8 depth_to_alpha(float depth) noexcept
         {
@@ -197,33 +181,37 @@ namespace tavros::ui
 
     void axis_gizmo_view::on_mouse_down(const mouse_down_event_args& e)
     {
-        if (!is_enabled() || !is_primary_button(e)) {
+        if (e.button != mouse_button::primary) {
             return;
         }
 
         m_is_clicked = true;
         m_dragging = false;
-        m_press_pos = m_mouse_pos = event_pos(e);
-        m_pressed_axis = pick(m_press_pos);
+        m_drag_total = math::vec2();
+        m_mouse_pos = e.pos;
+        m_pressed_axis = pick(e.pos);
     }
 
     void axis_gizmo_view::on_mouse_move(const mouse_move_event_args& e)
     {
-        const auto pos = event_pos(e);
-        auto       delta = pos - m_mouse_pos;
-        m_mouse_pos = pos;
+        m_mouse_pos = e.pos;
+    }
 
-        if (!m_is_clicked || !is_enabled()) {
+    void axis_gizmo_view::on_mouse_delta_move(const mouse_delta_move_event_args& e)
+    {
+        if (!m_is_clicked) {
             return;
         }
 
+        auto delta = e.delta;
+
         if (!m_dragging) {
-            const auto total = pos - m_press_pos;
-            if (math::squared_length(total) < m_drag_threshold * m_drag_threshold) {
-                return; // still a click
+            m_drag_total += delta;
+            if (math::squared_length(m_drag_total) < m_drag_threshold * m_drag_threshold) {
+                return; // пока это клик
             }
             m_dragging = true;
-            delta = total;
+            delta = m_drag_total;
         }
 
         if (auto handler = m_on_orbit) {
@@ -234,20 +222,22 @@ namespace tavros::ui
 
     void axis_gizmo_view::on_mouse_up(const mouse_up_event_args& e)
     {
-        if (!is_primary_button(e) || !m_is_clicked) {
+        if (e.button == mouse_button::primary) {
+            m_is_clicked = false;
+            m_dragging = false;
+        }
+    }
+
+    void axis_gizmo_view::on_mouse_click(const mouse_click_event_args& e)
+    {
+        // Роутер шлёт клик и после перетаскивания, если отпустили над гизмо
+        const bool dragged = math::squared_length(m_drag_total) >= m_drag_threshold * m_drag_threshold;
+
+        if (e.button != mouse_button::primary || dragged || m_pressed_axis < 0 || pick(e.pos) != m_pressed_axis) {
             return;
         }
 
-        const bool was_dragging = m_dragging;
-        m_is_clicked = false;
-        m_dragging = false;
-
-        const auto pos = event_pos(e);
-        if (was_dragging || !is_enabled() || m_pressed_axis < 0 || pick(pos) != m_pressed_axis) {
-            return;
-        }
-
-        // As in Blender: a click on the axis that faces the viewer flips to the opposite one
+        // Как в Blender: клик по оси, смотрящей на зрителя, переключает на противоположную
         int index = m_pressed_axis;
         for (const auto& end : compute_ends()) {
             if (static_cast<int>(end.axis) == index && end.depth > 0.999f) {
@@ -257,8 +247,14 @@ namespace tavros::ui
         }
 
         if (auto handler = m_on_axis_click) {
-            handler(this, static_cast<gizmo_axis>(index)); // must be last
+            handler(this, static_cast<gizmo_axis>(index)); // последним
         }
+    }
+
+    void axis_gizmo_view::on_mouse_capture_lost(const mouse_capture_lost_event_args&)
+    {
+        m_is_clicked = false;
+        m_dragging = false;
     }
 
     math::vec2 axis_gizmo_view::center() const noexcept

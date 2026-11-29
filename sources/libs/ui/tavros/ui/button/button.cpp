@@ -4,15 +4,6 @@
 namespace tavros::ui
 {
 
-    namespace
-    {
-        // Adapt these two to your event args
-        bool is_primary_button(const mouse_down_event_args& e) noexcept
-        {
-            return e.button == mouse_button::left;
-        }
-    } // namespace
-
     button_view::button_view(core::string_view name)
         : view(name)
     {
@@ -130,14 +121,14 @@ namespace tavros::ui
 
     void button_view::on_mouse_down(const mouse_down_event_args& e)
     {
-        if (is_enabled() && is_primary_button(e)) {
+        if (is_enabled() && e.button == mouse_button::primary) {
             m_is_clicked = true;
         }
     }
 
     void button_view::on_mouse_up(const mouse_up_event_args& e)
     {
-        if (!is_primary_button(e) || !m_is_clicked) {
+        if (e.button != mouse_button::primary || !m_is_clicked) {
             return;
         }
 

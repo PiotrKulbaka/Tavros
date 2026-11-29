@@ -6,7 +6,16 @@
 namespace tavros::ui
 {
 
-    using mouse_button = input::mouse_button;
+    enum class mouse_button : uint8
+    {
+        none = 0,
+        primary,
+        secondary,
+        middle,
+        x_button1,
+        x_button2,
+    };
+
     using keyboard_key = input::keyboard_key;
 
     using event_time_us = std::chrono::microseconds;

@@ -317,6 +317,29 @@ namespace tavros::system::win32
         m_cb_listener = listener;
     }
 
+    void platform_window::button_down(LPARAM lParam, mouse_button button, bool double_click)
+    {
+        SetCapture(m_hWnd);
+
+        if (auto* c = m_cb_listener) {
+            auto args = create_mouse_event_args(lParam, button, double_click);
+            c->on_mouse_down(args);
+        }
+    }
+
+    void platform_window::button_up(WPARAM wParam, LPARAM lParam, mouse_button button)
+    {
+        if (auto* c = m_cb_listener) {
+            auto args = create_mouse_event_args(lParam, button);
+            c->on_mouse_up(args);
+        }
+
+        constexpr WORD k_buttons = MK_LBUTTON | MK_RBUTTON | MK_MBUTTON | MK_XBUTTON1 | MK_XBUTTON2;
+        if ((GET_KEYSTATE_WPARAM(wParam) & k_buttons) == 0) {
+            ReleaseCapture();
+        }
+    }
+
     LRESULT platform_window::process_window_message(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
     {
         move_event_args  mvargs;
@@ -352,13 +375,14 @@ namespace tavros::system::win32
                     c->on_activate();
                 }
             }
-            return 0;
+            break;
 
         case WM_INPUT: {
             RAWINPUT raw;
             UINT     dwSize = sizeof(raw);
             if (GetRawInputData(reinterpret_cast<HRAWINPUT>(lParam), RID_INPUT, &raw, &dwSize, sizeof(RAWINPUTHEADER)) != dwSize) {
                 ::logger.error("GetRawInputData does not return correct size");
+                break;
             }
 
             if (raw.header.dwType == RIM_TYPEMOUSE) {
@@ -375,7 +399,7 @@ namespace tavros::system::win32
                     if (auto* c = m_cb_listener) {
                         c->on_mouse_move(margs);
                     }
-                    return 0;
+                    break;
                 }
             }
         } break;
@@ -474,93 +498,69 @@ namespace tavros::system::win32
             return 0;
 
         case WM_LBUTTONDOWN:
-            margs = create_mouse_event_args(lParam, mouse_button::left);
-            if (auto* c = m_cb_listener) {
-                c->on_mouse_down(margs);
-            }
+            button_down(lParam, mouse_button::left);
             return 0;
 
         case WM_LBUTTONUP:
-            margs = create_mouse_event_args(lParam, mouse_button::left);
-            if (auto* c = m_cb_listener) {
-                c->on_mouse_up(margs);
-            }
+            button_up(wParam, lParam, mouse_button::left);
             return 0;
 
         case WM_LBUTTONDBLCLK:
-            margs = create_mouse_event_args(lParam, mouse_button::left, true);
-            if (auto* c = m_cb_listener) {
-                c->on_mouse_down(margs);
-            }
+            button_down(lParam, mouse_button::left, true);
             return 0;
 
         case WM_RBUTTONDOWN:
-            margs = create_mouse_event_args(lParam, mouse_button::right);
-            if (auto* c = m_cb_listener) {
-                c->on_mouse_down(margs);
-            }
+            button_down(lParam, mouse_button::right);
             return 0;
 
         case WM_RBUTTONUP:
-            margs = create_mouse_event_args(lParam, mouse_button::right);
-            if (auto* c = m_cb_listener) {
-                c->on_mouse_up(margs);
-            }
+            button_up(wParam, lParam, mouse_button::right);
             return 0;
 
         case WM_RBUTTONDBLCLK:
-            margs = create_mouse_event_args(lParam, mouse_button::right, true);
-            if (auto* c = m_cb_listener) {
-                c->on_mouse_down(margs);
-            }
+            button_down(lParam, mouse_button::right, true);
             return 0;
 
         case WM_MBUTTONDOWN:
-            margs = create_mouse_event_args(lParam, mouse_button::middle);
-            if (auto* c = m_cb_listener) {
-                c->on_mouse_down(margs);
-            }
+            button_down(lParam, mouse_button::middle);
             return 0;
 
         case WM_MBUTTONUP:
-            margs = create_mouse_event_args(lParam, mouse_button::middle);
-            if (auto* c = m_cb_listener) {
-                c->on_mouse_up(margs);
-            }
+            button_up(wParam, lParam, mouse_button::middle);
             return 0;
 
         case WM_MBUTTONDBLCLK:
-            margs = create_mouse_event_args(lParam, mouse_button::middle, true);
-            if (auto* c = m_cb_listener) {
-                c->on_mouse_down(margs);
-            }
+            button_down(lParam, mouse_button::middle, true);
             return 0;
 
         case WM_XBUTTONDOWN:
-            margs = create_mouse_event_args(lParam, create_mouse_x_button(wParam));
-            if (auto* c = m_cb_listener) {
-                c->on_mouse_down(margs);
-            }
+            button_down(lParam, create_mouse_x_button(wParam));
             return TRUE;
 
         case WM_XBUTTONUP:
-            margs = create_mouse_event_args(lParam, create_mouse_x_button(wParam));
-            if (auto* c = m_cb_listener) {
-                c->on_mouse_up(margs);
-            }
+            button_up(wParam, lParam, create_mouse_x_button(wParam));
             return TRUE;
 
         case WM_XBUTTONDBLCLK:
-            margs = create_mouse_event_args(lParam, create_mouse_x_button(wParam), true);
-            if (auto* c = m_cb_listener) {
-                c->on_mouse_down(margs);
-            }
+            button_down(lParam, create_mouse_x_button(wParam), true);
             return TRUE;
 
-        case WM_MOUSEWHEEL:
-            margs = create_mouse_event_args(lParam, mouse_button::none, false, GET_WHEEL_DELTA_WPARAM(wParam));
+        case WM_MOUSEWHEEL: {
+            POINT pt{.x = GET_X_LPARAM(lParam), .y = GET_Y_LPARAM(lParam)};
+            ScreenToClient(m_hWnd, &pt);
+            margs = create_mouse_event_args(MAKELPARAM(pt.x, pt.y), mouse_button::none, false, GET_WHEEL_DELTA_WPARAM(wParam));
             if (auto* c = m_cb_listener) {
                 c->on_mouse_wheel(margs);
+            }
+        }
+            return 0;
+
+        case WM_CAPTURECHANGED:
+            if (reinterpret_cast<HWND>(lParam) != m_hWnd) {
+                if (auto* c = m_cb_listener) {
+                    mouse_capture_lost_event_args args{.event_time_us = get_event_time_us()};
+                    c->on_mouse_capture_lost(args);
+                }
             }
             return 0;
 

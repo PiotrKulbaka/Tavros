@@ -9,22 +9,6 @@ namespace tavros::ui
         constexpr math::color32 k_handle_hovered(0xFF625752);
         constexpr math::color32 k_handle_dragged(0xFFF07435);
 
-        // Adapt these three to your event args
-        bool is_primary_button(const mouse_down_event_args& e) noexcept
-        {
-            return e.button == mouse_button::left;
-        }
-
-        math::vec2 event_pos(const mouse_down_event_args& e) noexcept
-        {
-            return e.pos;
-        }
-
-        math::vec2 event_pos(const mouse_move_event_args& e) noexcept
-        {
-            return e.pos;
-        }
-
         /// Size added by the margin of the view
         math::vec2 margin_size(const view& v) noexcept
         {
@@ -175,9 +159,9 @@ namespace tavros::ui
 
     void splitter_view::on_mouse_down(const mouse_down_event_args& e)
     {
-        const auto pos = event_pos(e);
+        const auto pos = e.pos;
 
-        if (!is_enabled() || !is_primary_button(e) || !handle_contains(pos)) {
+        if (!is_enabled() || e.button != mouse_button::primary || !handle_contains(pos)) {
             return;
         }
 
@@ -189,7 +173,7 @@ namespace tavros::ui
 
     void splitter_view::on_mouse_move(const mouse_move_event_args& e)
     {
-        m_mouse_pos = event_pos(e);
+        m_mouse_pos = e.pos;
 
         if (!m_dragging) {
             return;
@@ -211,7 +195,7 @@ namespace tavros::ui
 
     void splitter_view::on_mouse_up(const mouse_up_event_args& e)
     {
-        if (is_primary_button(e)) {
+        if (e.button == mouse_button::primary) {
             m_dragging = false;
             m_is_clicked = false;
         }

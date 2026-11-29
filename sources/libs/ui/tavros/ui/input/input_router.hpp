@@ -10,20 +10,30 @@ namespace tavros::ui
      * @brief Routes input events to the appropriate views.
      *
      * @details
-     * Maintains the input interaction state for a view hierarchy and determines
-     * which view receives each input event.
+     * Keeps the input interaction state of a view hierarchy and decides which view
+     * receives each input event.
      *
-     * Event routing rules:
-     * - Mouse events are normally delivered to the view under the cursor.
-     * - While a mouse button is held, mouse events are delivered to the captured view.
-     * - Keyboard events are delivered to the view with keyboard focus.
-     * - Modifier key states are tracked and included in mouse event processing.
+     * Mouse:
+     * - The hovered view is the topmost visible clickable view under the cursor.
+     * - The first pressed button captures the hovered view. Until all buttons are
+     *   released, mouse events go only to the captured view. If the press did not
+     *   capture a view (empty space or a disabled view), no view receives them.
+     * - A click happens when the first pressed button is released over the captured
+     *   view and no other button was pressed meanwhile. A second click of the same
+     *   button on the same view, close in time and position, is a double click.
+     * - A disabled view is hovered (receives enter and leave) and blocks the views
+     *   below it, but receives no buttons, movement or wheel.
      *
-     * The router also tracks hover state, mouse capture, keyboard focus and
-     * click sequences, including double-click detection.
+     * Keyboard:
+     * - Keyboard events go to the view with keyboard focus.
+     * - A press of the first mouse button moves the focus to the pressed view, or
+     *   clears it if that view cannot take the focus.
      *
-     * @note The router does not own any views. All stored view pointers are
-     *       non-owning and must remain valid while referenced by the router.
+     * The states of Shift, Ctrl and Alt are tracked from key events and passed with
+     * mouse button, movement, wheel and key events.
+     *
+     * @note The router does not own the views. forget() must be called before a view
+     *       referenced by the router is removed.
      */
     class input_router : core::nonmovable, core::noncopyable
     {
@@ -34,45 +44,61 @@ namespace tavros::ui
         /**
          * @brief Processes an input event and routes it to the appropriate view.
          *
-         * @param root Root of the view hierarchy used for hit testing and routing.
+         * @param root Root of the view hierarchy used for hit testing, can be nullptr.
          * @param e Input event to process.
          *
-         * @note The root view must remain valid for the duration of this call.
+         * @details Before the event is processed, the capture, the hover and the focus
+         *          are released from views which can no longer hold them. Unsupported
+         *          event types are ignored.
+         *
+         * @note The caller decides which events are passed while the window is inactive,
+         *       but the deactivation event itself must be passed.
+         * @note The root view must remain valid for the duration of this call, event
+         *       handlers must not destroy it. The handlers must not throw.
          */
         void process_input_event(view* root, const input::event_args& e) noexcept;
 
         /**
          * @brief Sets the view that receives keyboard input.
          *
-         * @param v View to receive keyboard input, or nullptr to clear keyboard focus.
+         * @param v View to receive keyboard input, or nullptr to clear the focus.
          *
-         * @details Changing keyboard focus updates the router's focus state.
-         *          Passing nullptr removes the current keyboard focus.
+         * @details If the view is not focusable, or the view or one of its parents is
+         *          hidden or disabled, the focus is cleared. The previous view receives
+         *          on_focus_lost(), then the new one receives on_focus_gained().
+         *
+         * @note The next mouse press can move the focus again.
          */
         void set_keyboard_focus(view* v);
 
         /**
-         * @brief Removes references to a view and its descendants from the router.
+         * @brief Removes the references to a view and its descendants from the router.
          *
-         * @param subtree Root of the subtree that is about to be removed.
+         * @param subtree Root of the subtree that is about to be removed, can be nullptr.
          *
-         * @details Clears any hover, capture, keyboard focus or click-tracking
-         *          state that references the specified subtree.
+         * @details Clears the hover, capture, keyboard focus and click tracking which
+         *          refer to the subtree. No event handlers are called. The pressed
+         *          buttons are kept, so no view receives mouse events until they are
+         *          released.
          *
-         * @note Must be called before removing or destroying the subtree to
-         *       prevent the router from retaining dangling pointers.
+         * @note Must be called before the subtree is removed or destroyed. Hiding or
+         *       disabling a view does not require this call.
          */
         void forget(const view* subtree) noexcept;
 
         /**
-         * @brief Returns the view currently under the mouse cursor.
-         * @return Hovered view, or nullptr if no view is hovered.
+         * @brief Returns the hovered view as of the last processed event.
+         *
+         * @return Hovered view, which can be disabled, or nullptr. While a button is
+         *         held, only the captured view can be hovered.
          */
         view* hovered() const noexcept;
 
         /**
-         * @brief Returns the view currently holding mouse capture.
-         * @return Captured view, or nullptr if mouse capture is inactive.
+         * @brief Returns the view currently holding the mouse capture.
+         *
+         * @return Captured view, or nullptr. nullptr does not mean that no button is
+         *         held: the press could miss all views, or the view could lose the capture.
          */
         view* captured() const noexcept;
 
@@ -83,46 +109,46 @@ namespace tavros::ui
         view* keyboard_focus() const noexcept;
 
     private:
-        /// @brief Handles a mouse button press.
+        /// @brief Handles a button press: chooses the captured view, moves the focus, counts clicks.
         void mouse_down(view* root, const mouse_down_event_args& e);
 
-        /// @brief Handles mouse movement.
+        /// @brief Updates the hover and delivers the movement.
         void mouse_move(view* root, const mouse_move_event_args& e);
 
-        /// @brief Handles a mouse button release.
+        /// @brief Delivers a button release and, after the last button, a click if it happened.
         void mouse_up(view* root, const mouse_up_event_args& e);
 
-        /// @brief Handles mouse wheel input.
+        /// @brief Updates the hover and delivers the wheel.
         void mouse_wheel(view* root, const mouse_wheel_event_args& e);
 
-        /// @brief Handles system-level mouse capture loss.
+        /// @brief The system took the mouse away: cancels the whole press, no releases are expected.
         void mouse_capture_lost(const mouse_capture_lost_event_args& e);
 
-        /// @brief Drops mouse capture while preserving the pressed button state.
+        /// @brief Notifies the captured view and releases it, the buttons stay pressed.
         void drop_capture(event_time_us timestamp);
 
-        /// @brief Handles application or window deactivation.
+        /// @brief Window deactivation: cancels the press, clears the hover, focus and modifiers.
         void deactivate(event_time_us timestamp);
 
-        /// @brief Validates the current interaction state.
+        /// @brief Releases hidden or disabled views from capture and focus, hidden views from hover.
         void validate(event_time_us timestamp);
 
-        /// @brief Returns the current mouse event target.
+        /// @brief Captured view while a button is held, otherwise the hovered enabled view. Can be nullptr.
         view* mouse_target() const noexcept;
 
-        /// @brief Updates the hovered view using hit testing.
+        /// @brief Finds the view to hover, while a button is held only the captured one is considered.
         void update_hover(view* root, math::vec2 pos, event_time_us timestamp);
 
-        /// @brief Changes the currently hovered view.
+        /// @brief Changes the hovered view and sends leave and enter.
         void set_hovered(view* v, math::vec2 pos, event_time_us timestamp);
 
-        /// @brief Determines the click count for a mouse press.
+        /// @brief Returns 2 for a double click, otherwise 1. m_captured must be already chosen.
         uint8 count_click(const mouse_down_event_args& e) const noexcept;
 
-        /// @brief Updates the tracked modifier key state.
+        /// @brief Updates the state of the modifiers, other keys are ignored.
         void track_modifier(keyboard_key key, bool down) noexcept;
 
-        /// @brief Returns the currently active modifier keys.
+        /// @brief Returns the currently held modifiers.
         key_modifiers modifiers() const noexcept;
 
     private:

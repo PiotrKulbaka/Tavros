@@ -10,22 +10,6 @@ namespace tavros::ui
         constexpr float k_wheel_notch = 120.0f;     // wheel delta of one notch
         constexpr float k_rows_per_notch = 3.0f;
 
-        // Adapt these four to your event args
-        bool is_primary_button(const mouse_down_event_args& e) noexcept
-        {
-            return e.button == mouse_button::left;
-        }
-
-        math::vec2 event_pos(const mouse_down_event_args& e) noexcept
-        {
-            return e.pos;
-        }
-
-        math::vec2 event_pos(const mouse_move_event_args& e) noexcept
-        {
-            return e.pos;
-        }
-
         float wheel_notches(const mouse_wheel_event_args& e) noexcept
         {
             return e.wheel_delta.y / k_wheel_notch; // positive: away from the user
@@ -274,13 +258,13 @@ namespace tavros::ui
 
     void tree_view::on_mouse_down(const mouse_down_event_args& e)
     {
-        if (!is_enabled() || !is_primary_button(e)) {
+        if (!is_enabled() || e.button != mouse_button::primary) {
             return;
         }
 
         ensure_rows();
 
-        const auto pos = event_pos(e);
+        const auto pos = e.pos;
         const int  index = row_at(pos);
         if (index < 0) {
             return;
@@ -314,7 +298,7 @@ namespace tavros::ui
 
     void tree_view::on_mouse_move(const mouse_move_event_args& e)
     {
-        m_mouse_pos = event_pos(e);
+        m_mouse_pos = e.pos;
     }
 
     void tree_view::on_mouse_wheel(const mouse_wheel_event_args& e)

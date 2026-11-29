@@ -35,6 +35,10 @@ namespace tavros::system::win32
 
         void set_events_listener(system::window* listener) override;
 
+    private:
+        void button_down(LPARAM lParam, mouse_button button, bool double_click = false);
+        void button_up(WPARAM wParam, LPARAM lParam, mouse_button button);
+
     public:
         LRESULT process_window_message(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
 

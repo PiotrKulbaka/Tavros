@@ -125,6 +125,14 @@ namespace app
         m_event_queue.push_event(a);
     }
 
+    void render_app_base::on_mouse_capture_lost(tavros::system::mouse_capture_lost_event_args& e)
+    {
+        tavros::input::event_args a;
+        a.type = tavros::input::event_type::mouse_capture_lost;
+        a.time_us = e.event_time_us;
+        m_event_queue.push_event(a);
+    }
+
     void render_app_base::on_key_down(tavros::system::key_event_args& e)
     {
         tavros::input::event_args a;

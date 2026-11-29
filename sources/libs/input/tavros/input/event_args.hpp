@@ -14,21 +14,22 @@ namespace tavros::input
      */
     enum class event_type : uint8
     {
-        none,             /// No event (default value)
-        mouse_enter,      /// Mouse enteret to client area
-        mouse_leave,      /// Mouse leaved from client area
-        mouse_down,       /// Mouse button pressed
-        mouse_move,       /// Mouse moved (absolute position)
-        mouse_move_delta, /// Mouse moved (relative delta, raw mouse input)
-        mouse_up,         /// Mouse button released
-        mouse_wheel,      /// Mouse wheel scrolled
-        key_down,         /// Key pressed down
-        key_press,        /// Key held or repeated press
-        key_up,           /// Key released
-        window_size,      /// Window resized
-        window_move,      /// Window moved
-        activate,         /// Input system or window activated
-        deactivate,       /// Input system or window deactivated
+        none,               ///< No event (default value)
+        mouse_enter,        ///< Mouse enteret to client area
+        mouse_leave,        ///< Mouse leaved from client area
+        mouse_down,         ///< Mouse button pressed
+        mouse_move,         ///< Mouse moved (absolute position)
+        mouse_move_delta,   ///< Mouse moved (relative delta, raw mouse input)
+        mouse_up,           ///< Mouse button released
+        mouse_wheel,        ///< Mouse wheel scrolled
+        mouse_capture_lost, ///< Mouse capture lost
+        key_down,           ///< Key pressed down
+        key_press,          ///< Key held or repeated press
+        key_up,             ///< Key released
+        window_size,        ///< Window resized
+        window_move,        ///< Window moved
+        activate,           ///< Input system or window activated
+        deactivate,         ///< Input system or window deactivated
     };
 
     /**

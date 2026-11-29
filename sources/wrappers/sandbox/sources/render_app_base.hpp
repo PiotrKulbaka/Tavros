@@ -36,6 +36,7 @@ namespace app
         virtual void on_mouse_move(tavros::system::mouse_event_args& e) override;
         virtual void on_mouse_up(tavros::system::mouse_event_args& e) override;
         virtual void on_mouse_wheel(tavros::system::mouse_event_args& e) override;
+        virtual void on_mouse_capture_lost(tavros::system::mouse_capture_lost_event_args& e) override;
         virtual void on_key_down(tavros::system::key_event_args& e) override;
         virtual void on_key_up(tavros::system::key_event_args& e) override;
         virtual void on_key_press(tavros::system::key_event_args& e) override;

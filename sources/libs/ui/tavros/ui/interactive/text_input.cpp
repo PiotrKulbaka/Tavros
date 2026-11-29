@@ -16,17 +16,6 @@ namespace tavros::ui
             return instance;
         }
 
-        // Adapt these three to your event args
-        bool is_primary_button(const mouse_down_event_args& e) noexcept
-        {
-            return e.button == mouse_button::left;
-        }
-
-        math::vec2 event_pos(const mouse_down_event_args& e) noexcept
-        {
-            return e.pos;
-        }
-
         char32_t event_char(const key_press_event_args& e) noexcept
         {
             return static_cast<char32_t>(e.key_char);
@@ -242,11 +231,11 @@ namespace tavros::ui
 
     void text_input_view::on_mouse_down(const mouse_down_event_args& e)
     {
-        if (!is_enabled() || !is_primary_button(e)) {
+        if (!is_enabled() || e.button != mouse_button::primary) {
             return;
         }
 
-        const auto pos = event_pos(e);
+        const auto pos = e.pos;
         const bool repeated = m_since_click < k_multi_click_time
                            && math::squared_length(pos - m_click_pos) <= m_click_distance * m_click_distance;
 
@@ -280,7 +269,7 @@ namespace tavros::ui
 
     void text_input_view::on_mouse_up(const mouse_up_event_args& e)
     {
-        if (is_primary_button(e)) {
+        if (e.button == mouse_button::primary) {
             m_is_clicked = false;
         }
     }

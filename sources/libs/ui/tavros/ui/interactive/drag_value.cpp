@@ -9,17 +9,6 @@ namespace tavros::ui
     {
         constexpr double k_fine_factor = 0.1; // Shift
 
-        // Adapt these two to your event args
-        bool is_primary_button(const mouse_down_event_args& e) noexcept
-        {
-            return e.button == mouse_button::left;
-        }
-
-        math::vec2 event_pos(const mouse_down_event_args& e) noexcept
-        {
-            return e.pos;
-        }
-
         void draw_box(renderer::ui_renderer& r, geometry::aabb2 box, float border, float radius, math::color32 background, math::color32 border_color)
         {
             const auto inner = geometry::aabb2(box.min.x + border, box.min.y + border, box.max.x - border, box.max.y - border);
@@ -208,13 +197,13 @@ namespace tavros::ui
             return;
         }
 
-        if (!is_enabled() || !is_primary_button(e)) {
+        if (!is_enabled() || e.button != mouse_button::primary) {
             return;
         }
 
         m_is_clicked = true;
         m_dragging = false;
-        m_press_pos = event_pos(e);
+        m_press_pos = e.pos;
     }
 
     void drag_value_view::on_mouse_move(const mouse_move_event_args& e)
@@ -258,7 +247,7 @@ namespace tavros::ui
             return;
         }
 
-        if (!is_primary_button(e) || !m_is_clicked) {
+        if (e.button != mouse_button::primary || !m_is_clicked) {
             return;
         }
 

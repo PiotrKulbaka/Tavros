@@ -42,6 +42,33 @@ namespace tavros::ui
             }
             return found;
         }
+
+        mouse_button to_ui_mouse_button(input::mouse_button button) noexcept
+        {
+            switch (button) {
+            case input::mouse_button::none:
+                return mouse_button::none;
+
+            case input::mouse_button::left:
+                return mouse_button::primary;
+
+            case input::mouse_button::right:
+                return mouse_button::secondary;
+
+            case input::mouse_button::middle:
+                return mouse_button::middle;
+
+            case input::mouse_button::x_button1:
+                return mouse_button::x_button1;
+
+            case input::mouse_button::x_button2:
+                return mouse_button::x_button2;
+
+            case input::mouse_button::last_button:
+                return mouse_button::none;
+            }
+        }
+
     } // namespace
 
     void input_router::process_input_event(view* root, const input::event_args& e) noexcept
@@ -64,7 +91,7 @@ namespace tavros::ui
             break;
 
         case input::event_type::mouse_down:
-            mouse_down(root, mouse_down_event_args{.timestamp = timestamp, .button = e.button, .modifiers = modifiers(), .pos = e.vec});
+            mouse_down(root, mouse_down_event_args{.timestamp = timestamp, .button = to_ui_mouse_button(e.button), .modifiers = modifiers(), .pos = e.vec});
             break;
 
         case input::event_type::mouse_move:
@@ -79,11 +106,15 @@ namespace tavros::ui
             break;
 
         case input::event_type::mouse_up:
-            mouse_up(root, mouse_up_event_args{.timestamp = timestamp, .button = e.button, .modifiers = modifiers(), .pos = e.vec});
+            mouse_up(root, mouse_up_event_args{.timestamp = timestamp, .button = to_ui_mouse_button(e.button), .modifiers = modifiers(), .pos = e.vec});
             break;
 
         case input::event_type::mouse_wheel:
             mouse_wheel(root, mouse_wheel_event_args{.timestamp = timestamp, .modifiers = modifiers(), .wheel_delta = e.wheel, .pos = e.vec});
+            break;
+
+        case input::event_type::mouse_capture_lost:
+            drop_capture(timestamp);
             break;
 
         case input::event_type::key_down:
