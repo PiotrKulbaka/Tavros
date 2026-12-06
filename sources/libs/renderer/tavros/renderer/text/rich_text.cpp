@@ -3,21 +3,21 @@
 namespace tavros::renderer
 {
 
-    rich_text::rich_text(font_ref initial_font, float initial_font_size) noexcept
+    rich_text::rich_text(const assets::font* initial_font, float initial_font_size) noexcept
         : m_dirty(true)
         , m_cur_font(initial_font)
         , m_cur_font_size(initial_font_size)
         , m_cur_fill_color(math::color32(255, 255, 255, 255))
-        , m_cur_outline_color(math::color32(0, 0, 0, 255))
+        , m_cur_outline_color(math::color32(0, 0, 0, 0))
         , m_line_wrap_width(-1.0f)
         , m_text_align(text_align::left)
         , m_line_spacing(1.0f)
     {
     }
 
-    void rich_text::set_font(font_ref fnt) noexcept
+    void rich_text::set_font(const assets::font* font) noexcept
     {
-        m_cur_font = fnt;
+        m_cur_font = font;
     }
 
     void rich_text::set_font_size(float size) noexcept
@@ -62,7 +62,7 @@ namespace tavros::renderer
     void rich_text::append_text(core::string_view str)
     {
         if (!str.empty()) {
-            text_builder::append_text(m_text, str, *m_cur_font, m_cur_font_size);
+            text_builder::append_text(m_text, str, m_cur_font, m_cur_font_size);
             m_text.view<glyph_style_c>().each([&](glyph_style_c& s) {
                 s.fill_color = m_cur_fill_color;
                 s.outline_color = m_cur_outline_color;

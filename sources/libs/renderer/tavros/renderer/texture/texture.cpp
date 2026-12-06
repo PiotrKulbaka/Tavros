@@ -46,6 +46,38 @@ namespace
             return ipf::none;
         }
     }
+
+    // TODO: Decide where pixel conversion belongs: it may fit better in the assets module,
+    //       or at least in a separate file. Ideally, offload the conversion to the GPU.
+    using pixel_converter_t = void (*)(uint8* data, size_t size) noexcept;
+
+    // SDF: unorm (edge = 128, inside > 128) -> snorm (edge = 0, inside < 0)
+    void convert_sdf_r8un_to_r8sn(uint8* data, size_t size) noexcept
+    {
+        for (size_t i = 0; i < size; ++i) {
+            const int32 s = tavros::math::clamp(128 - static_cast<int32>(data[i]), -127, 127);
+            data[i] = static_cast<uint8>(static_cast<int8>(s));
+        }
+    }
+
+    pixel_converter_t find_converter(tavros::renderer::rhi::pixel_format from, tavros::renderer::rhi::pixel_format to) noexcept
+    {
+        using rpf = tavros::renderer::rhi::pixel_format;
+        if (from == rpf::r8un && to == rpf::r8sn) {
+            return &convert_sdf_r8un_to_r8sn;
+        }
+        return nullptr;
+    }
+
+    // Tightly packed copy of a view (the view may be a sub-rect). Only 1 byte per pixel for now
+    tavros::assets::image copy_pixels(tavros::assets::image_view src)
+    {
+        tavros::assets::image out(src.width(), src.height(), src.format());
+        for (uint32 y = 0; y < src.height(); ++y) {
+            std::memcpy(out.row(y), src.row(y), src.width());
+        }
+        return out;
+    }
 } // namespace
 
 namespace tavros::renderer
@@ -131,10 +163,23 @@ namespace tavros::renderer
 
         const uint32 mip_count = params.gen_mipmaps ? math::mip_levels(tile_w, tile_h) : 1u;
 
+        const auto src_format = to_rhi_format(im.format());
+        const auto dst_format = params.pixel_format != rhi::pixel_format::none ? params.pixel_format : src_format;
+
+        pixel_converter_t convert = nullptr;
+        if (src_format != dst_format) {
+            convert = find_converter(src_format, dst_format);
+            if (!convert) {
+                logger.error("Unsupported pixel conversion: {} -> {}", rhi::to_string(src_format), rhi::to_string(dst_format));
+                return;
+            }
+        }
+
         // Build descriptors
         rhi::texture_create_info rhi_tex;
+        rhi_tex.label = desc.name();
         rhi_tex.type = type;
-        rhi_tex.format = to_rhi_format(im.format());
+        rhi_tex.format = dst_format;
         rhi_tex.width = tile_w;
         rhi_tex.height = tile_h;
         rhi_tex.depth = 1;
@@ -150,29 +195,35 @@ namespace tavros::renderer
         }
 
         // Upload layers
-        if (array_layers == 1) {
-            assets::image_view src(im, src_x, src_y, tile_w, tile_h);
-            if (params.gen_mipmaps) {
-                auto mips = mipmap_generator::generate(src, 0, /*srgb=*/true);
-                texture_uploader::upload_2d(gpu_tex, src, mips, 0, upctx, y_flip);
-            } else {
-                texture_uploader::upload_2d_level(gpu_tex, src, 0, 0, upctx, y_flip);
+        auto upload_layer = [&](assets::image_view src, uint32 layer) {
+            std::optional<assets::image> converted;
+            if (convert) {
+                converted.emplace(copy_pixels(src));
+                convert(converted->data(), converted->size_bytes());
             }
+            const assets::image_view level0 = converted ? assets::image_view(*converted) : src;
+
+            if (params.gen_mipmaps) {
+                // Mips are built from the source data, then converted
+                auto mips = mipmap_generator::generate(src, 0, /*srgb=*/convert == nullptr);
+                if (convert) {
+                    for (auto& mip : mips) {
+                        convert(mip.data(), mip.size_bytes());
+                    }
+                }
+                texture_uploader::upload_2d(gpu_tex, level0, mips, layer, upctx, y_flip);
+            } else {
+                texture_uploader::upload_2d_level(gpu_tex, level0, 0, layer, upctx, y_flip);
+            }
+        };
+
+        if (array_layers == 1) {
+            upload_layer(assets::image_view(im, src_x, src_y, tile_w, tile_h), 0);
         } else {
             for (uint32 layer = 0; layer < array_layers; ++layer) {
                 const uint32 col = layer % array_cols;
                 const uint32 row = y_flip ? array_rows - (layer / array_cols) - 1 : (layer / array_cols);
-                const uint32 offset_x = src_x + col * tile_w;
-                const uint32 offset_y = src_y + row * tile_h;
-
-                assets::image_view layer_im(im, offset_x, offset_y, tile_w, tile_h);
-
-                if (params.gen_mipmaps) {
-                    auto mips = mipmap_generator::generate(layer_im, 0, /*srgb=*/true);
-                    texture_uploader::upload_2d(gpu_tex, layer_im, mips, layer, upctx, y_flip);
-                } else {
-                    texture_uploader::upload_2d_level(gpu_tex, layer_im, 0, layer, upctx, y_flip);
-                }
+                upload_layer(assets::image_view(im, src_x + col * tile_w, src_y + row * tile_h, tile_w, tile_h), layer);
             }
         }
 

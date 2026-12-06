@@ -1,6 +1,6 @@
 #pragma once
 
-#include <tavros/renderer/text/font/font.hpp>
+#include <tavros/assets/font/font_atlas.hpp>
 #include <tavros/renderer/text/text_layouter.hpp>
 #include <tavros/renderer/text/text_builder.hpp>
 #include <tavros/renderer/components/all.hpp>
@@ -21,7 +21,7 @@ namespace tavros::renderer
     };
 
     /// Text archetype containing glyph data and layout information.
-    using text_archetype = core::basic_archetype<glyph_c, atlas_rect_t, rect_layout_c, position2d_c, glyph_style_c>;
+    using text_archetype = core::basic_archetype<glyph_c, rect_layout_c, position2d_c, glyph_style_c>;
 
     /**
      * @brief Rich text container with formatting and layout support.
@@ -34,13 +34,13 @@ namespace tavros::renderer
          * @param initial_font Initial font used for appended text.
          * @param initial_font_size Initial font size in pixels.
          */
-        rich_text(font_ref initial_font = {}, float initial_font_size = 1.0f) noexcept;
+        rich_text(const assets::font* initial_font = {}, float initial_font_size = 1.0f) noexcept;
 
         /** @brief Destroys the rich text object. */
         ~rich_text() noexcept = default;
 
         /** @brief Sets the current font for subsequently appended text. */
-        void set_font(font_ref fnt) noexcept;
+        void set_font(const assets::font* font) noexcept;
 
         /** @brief Sets the current font size in pixels. */
         void set_font_size(float size_px) noexcept;
@@ -85,16 +85,16 @@ namespace tavros::renderer
         const text_archetype& text() noexcept;
 
     private:
-        text_archetype  m_text;
-        bool            m_dirty;
-        font_ref        m_cur_font;
-        float           m_cur_font_size;
-        math::color32   m_cur_fill_color;
-        math::color32   m_cur_outline_color;
-        float           m_line_wrap_width;
-        text_align      m_text_align;
-        float           m_line_spacing;
-        geometry::aabb2 m_aabb;
+        text_archetype      m_text;
+        bool                m_dirty;
+        const assets::font* m_cur_font;
+        float               m_cur_font_size;
+        math::color32       m_cur_fill_color;
+        math::color32       m_cur_outline_color;
+        float               m_line_wrap_width;
+        text_align          m_text_align;
+        float               m_line_spacing;
+        geometry::aabb2     m_aabb;
     };
 
 } // namespace tavros::renderer

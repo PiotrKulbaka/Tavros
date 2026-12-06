@@ -27,8 +27,6 @@ namespace tavros::ui
 
         void process_input(input::event_args_queue_view events) noexcept;
 
-        void resolve();
-
         void layout(geometry::aabb2 bounds) noexcept;
 
         void update(float dt) noexcept;

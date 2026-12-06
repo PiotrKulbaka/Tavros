@@ -13,8 +13,6 @@ namespace tavros::ui
         panel_view(core::string_view name);
         ~panel_view() noexcept;
 
-        void resolve(ui_context& ctx) override;
-
         math::vec2 measure(math::vec2 available_border_box_size) noexcept override;
 
         void update(float dt) override;

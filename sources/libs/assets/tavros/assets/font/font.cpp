@@ -1,14 +1,14 @@
-#include <tavros/renderer/text/font/font.hpp>
+#include <tavros/assets/font/font.hpp>
 
 #include <algorithm>
 
-namespace tavros::renderer
+namespace tavros::assets
 {
 
     font::font()
-        : m_font_metrics(0.8f, -0.2f, 0.0f, 0.0f)
+        : m_font_metrics(0.8f, -0.2f, 0.0f)
     {
-        m_glyphs.emplace_back(0, atlas_rect_t{}, glyph_metrics{tavros::math::vec2(0.5f), tavros::math::vec2(0.0f), tavros::math::size2(0.4f, 0.5f)});
+        m_glyphs.emplace_back(0, glyph_metrics{tavros::math::vec2(0.5f), tavros::math::vec2(0.0f), tavros::math::size2(0.4f, 0.5f)});
     }
 
     bool font::equals(const font& other) const noexcept
@@ -37,15 +37,15 @@ namespace tavros::renderer
         return m_font_metrics;
     }
 
+    const font::glyph_index font::glyph_count() const noexcept
+    {
+        return static_cast<glyph_index>(m_glyphs.size());
+    }
+
     const font::glyph_info& font::get_glyph_info(glyph_index idx) const noexcept
     {
         TAV_ASSERT(idx < m_glyphs.size());
         return m_glyphs[idx];
-    }
-
-    float font::get_kerning(char32 left_codepoint, char32 right_codepoint) const noexcept
-    {
-        return get_kerning_internal(left_codepoint, right_codepoint);
     }
 
     math::isize2 font::glyph_bitmap_size(glyph_index idx, float glyph_scale_pix, float glyph_sdf_pad_pix) const noexcept
@@ -101,4 +101,10 @@ namespace tavros::renderer
         }
     }
 
-} // namespace tavros::renderer
+    float font::get_kerning(char32 left_codepoint, char32 right_codepoint) const noexcept
+    {
+        return get_kerning_internal(left_codepoint, right_codepoint);
+    }
+
+
+} // namespace tavros::assets

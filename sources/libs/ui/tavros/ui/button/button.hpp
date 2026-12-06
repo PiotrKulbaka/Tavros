@@ -31,7 +31,6 @@ namespace tavros::ui
         /// When disabled, padding, border, radius and min size are not taken from the style.
         void set_style_metrics_enabled(bool enabled) noexcept;
 
-        void       resolve(ui_context& ctx) override;
         math::vec2 measure(math::vec2 available_border_box_size) noexcept override;
         void       draw(ui_context& ctx) override;
 

@@ -265,10 +265,6 @@ namespace tavros::ui
     {
     }
 
-    void panel_view::resolve(ui_context& ctx)
-    {
-    }
-
     math::vec2 panel_view::measure(math::vec2 available_border_box_size) noexcept
     {
         // content box size (auto/fixed by axes, border + padding already subtracted)

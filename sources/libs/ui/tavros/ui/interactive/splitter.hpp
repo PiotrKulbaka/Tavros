@@ -46,7 +46,6 @@ namespace tavros::ui
         /// True while the divider is hovered or dragged: time to show the resize cursor
         bool wants_resize_cursor() const noexcept;
 
-        void       resolve(ui_context& ctx) override;
         math::vec2 measure(math::vec2 available_border_box_size) noexcept override;
         void       arrange(geometry::aabb2 border_box_bounds) noexcept override;
         void       draw(ui_context& ctx) override;

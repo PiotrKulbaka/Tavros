@@ -112,7 +112,20 @@ namespace tavros::ui
         m_box_checked = checked;
     }
 
-    void checkbox_view::resolve(ui_context& ctx)
+    math::vec2 checkbox_view::measure(math::vec2 available_border_box_size) noexcept
+    {
+        TAV_UNUSED(available_border_box_size);
+
+        m_text.set_line_wrap_width(-1.0f);
+        m_text_layout = m_text.layout();
+
+        const auto text_size = m_text_layout.size();
+        const auto label_width = m_str.empty() ? 0.0f : m_spacing + text_size.x;
+
+        return resolve_desired_size(math::vec2(m_box_size + label_width, std::max(m_box_size, text_size.y)));
+    }
+
+    void checkbox_view::draw(ui_context& ctx)
     {
         if (m_style_revision != ctx.style_revision()) {
             const auto& s = ctx.style();
@@ -122,13 +135,7 @@ namespace tavros::ui
             set_border_radius(radius4(s.radius));
             set_min_size(math::vec2(0.0f, s.control_height));
 
-            auto* rm = &*ctx.render_system().resource_manager();
-            auto  fnt = s.font_family.empty() ? rm->default_font() : rm->load_font(s.font_family);
-            if (fnt.is_failed()) {
-                rm->release_font(fnt);
-                fnt = rm->default_font();
-            }
-            m_text.set_font(fnt);
+            m_text.set_font(ctx.load_font(s.font_family));
             m_text.set_font_size(ctx.pt_to_px(m_font_size));
 
             // The box follows the font size, so it scales with DPI
@@ -148,24 +155,6 @@ namespace tavros::ui
             m_key_pressed = false;
         }
 
-        view::resolve(ctx);
-    }
-
-    math::vec2 checkbox_view::measure(math::vec2 available_border_box_size) noexcept
-    {
-        TAV_UNUSED(available_border_box_size);
-
-        m_text.set_line_wrap_width(-1.0f);
-        m_text_layout = m_text.layout();
-
-        const auto text_size = m_text_layout.size();
-        const auto label_width = m_str.empty() ? 0.0f : m_spacing + text_size.x;
-
-        return resolve_desired_size(math::vec2(m_box_size + label_width, std::max(m_box_size, text_size.y)));
-    }
-
-    void checkbox_view::draw(ui_context& ctx)
-    {
         if (!is_visible()) {
             return;
         }

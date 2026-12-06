@@ -27,7 +27,6 @@ namespace tavros::ui
         /// Styles of the box itself (not of the whole row)
         void set_box_style(const base_style& unchecked, const base_style& checked) noexcept;
 
-        void       resolve(ui_context& ctx) override;
         math::vec2 measure(math::vec2 available_border_box_size) noexcept override;
         void       draw(ui_context& ctx) override;
 

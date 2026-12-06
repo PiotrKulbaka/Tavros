@@ -1,7 +1,6 @@
 #pragma once
 
 #include <tavros/core/debug/assert.hpp>
-#include <tavros/core/memory/raw_ptr.hpp>
 #include <tavros/core/ids/bitmap_index_allocator.hpp>
 #include <tavros/core/types.hpp>
 #include <tavros/core/debug/verify.hpp>

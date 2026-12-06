@@ -1,10 +1,10 @@
 #pragma once
 
 #include <tavros/assets/asset_manager.hpp>
+#include <tavros/assets/font/font_library.hpp>
 #include <tavros/core/resource/resource_registry.hpp>
 #include <tavros/renderer/upload_context.hpp>
 
-#include <tavros/renderer/text/font/font_atlas.hpp>
 #include <tavros/renderer/texture/texture.hpp>
 #include <tavros/renderer/material/material.hpp>
 #include <tavros/renderer/render_target/render_target.hpp>
@@ -79,14 +79,9 @@ namespace tavros::renderer
 
         rhi::texture_handle default_texture(default_texture_type type) const noexcept;
 
-        rhi::texture_handle fonts_texture() const noexcept;
-
-        font_ref load_font_from_file(core::string_view name, core::string_view path);
-        font_ref load_font(core::string_view name);
-        font_ref find_font(core::string_view name) noexcept;
-        font_ref default_font() const noexcept;
-
-        void release_font(font_ref fnt);
+        const assets::font* load_font(core::string_view path);
+        const assets::font* try_get_font(core::string_view path);
+        const assets::font* default_font() const noexcept;
 
         texture_ref load_texture(core::string_view name);
         texture_ref create_texture(assets::image_view im, const texture_desc& desc);
@@ -112,7 +107,7 @@ namespace tavros::renderer
         rhi::sampler_handle sampler(sampler_preset preset) const noexcept;
 
     private:
-        void update_font_atlas();
+        const assets::font* load_font_file(core::string_view path);
 
         void create_default_textures();
         void destroy_default_textures();
@@ -123,10 +118,7 @@ namespace tavros::renderer
 
         float m_anisotropy = 8.0f; // for samplers
 
-        bool m_is_init = false;
-        bool m_flip_on_load; // flip textures vertically on load
-
-        font_ref m_default_font;
+        bool m_flip_on_load;       // flip textures vertically on load
 
         rhi::graphics_device*                   m_gdevice = nullptr;
         core::shared_ptr<assets::asset_manager> m_am;
@@ -137,8 +129,6 @@ namespace tavros::renderer
         uint32            m_mt_load_msaa;
         rhi::pixel_format m_mt_load_ds_format;
 
-        rhi::texture_handle m_fonts_texture;
-
         rhi::texture_handle m_white_texture;
         rhi::texture_handle m_black_texture;
         rhi::texture_handle m_transparent_texture;
@@ -148,12 +138,13 @@ namespace tavros::renderer
 
         upload_context m_upctx;
 
-        font_atlas m_fnt_atlas;
-
-        core::resource_registry<font>          m_fnt_reg;
         core::resource_registry<texture>       m_tex_reg;
         core::resource_registry<material>      m_mt_reg;
         core::resource_registry<render_target> m_rt_reg;
+
+        using font_alias_map = core::unordered_map<core::string, const assets::font*, core::string_hash, core::string_equal>;
+        assets::font_library m_font_lib;
+        font_alias_map       m_font_aliases;
 
         sampler_presets_vec_t m_samplers;
     };

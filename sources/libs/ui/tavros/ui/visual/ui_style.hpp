@@ -1,6 +1,7 @@
 #pragma once
 
 #include "style.hpp"
+#include <tavros/core/fixed_string.hpp>
 
 namespace tavros::ui
 {
@@ -82,7 +83,7 @@ namespace tavros::ui
         float scrollbar_width = 10.0f;
 
         // Font (empty family = default font)
-        core::short_string font_family = "fnt.roboto_medium";
+        core::short_string font_family = "fonts.roboto-medium";
         float              font_size = 12.0f;
     };
 

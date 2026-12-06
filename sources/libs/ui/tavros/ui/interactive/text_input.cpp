@@ -122,39 +122,6 @@ namespace tavros::ui
         m_on_submit = std::move(handler);
     }
 
-    void text_input_view::resolve(ui_context& ctx)
-    {
-        if (m_style_revision != ctx.style_revision()) {
-            const auto& s = ctx.style();
-
-            auto* rm = &*ctx.render_system().resource_manager();
-            auto  fnt = s.font_family.empty() ? rm->default_font() : rm->load_font(s.font_family);
-            if (fnt.is_failed()) {
-                rm->release_font(fnt);
-                fnt = rm->default_font();
-            }
-
-            const float font_px = ctx.pt_to_px(m_font_size);
-            for (auto* t : {&m_text, &m_probe, &m_hint}) {
-                t->set_font(fnt);
-                t->set_font_size(font_px);
-                t->set_line_wrap_width(-1.0f);
-            }
-
-            m_line_height = std::ceil(font_px * 1.25f);
-            m_default_width = ctx.pt_to_px(150.0f);
-            m_caret_width = std::max(1.0f, std::floor(ctx.pt_to_px(0.75f)));
-            m_click_distance = ctx.pt_to_px(3.0f);
-
-            m_style_revision = ctx.style_revision();
-            m_dirty_text = true;
-        }
-
-        update_layout();
-
-        view::resolve(ctx);
-    }
-
     math::vec2 text_input_view::measure(math::vec2 available_border_box_size) noexcept
     {
         TAV_UNUSED(available_border_box_size);
@@ -172,6 +139,28 @@ namespace tavros::ui
 
     void text_input_view::draw(ui_context& ctx)
     {
+        if (m_style_revision != ctx.style_revision()) {
+            const auto& s = ctx.style();
+
+            const float font_px = ctx.pt_to_px(m_font_size);
+            for (auto* t : {&m_text, &m_probe, &m_hint}) {
+                t->set_font(ctx.load_font(s.font_family));
+                t->set_font_size(font_px);
+                t->set_line_wrap_width(-1.0f);
+            }
+
+            m_line_height = std::ceil(font_px * 1.25f);
+            m_default_width = ctx.pt_to_px(150.0f);
+            m_caret_width = std::max(1.0f, std::floor(ctx.pt_to_px(0.75f)));
+            m_click_distance = ctx.pt_to_px(3.0f);
+
+            m_style_revision = ctx.style_revision();
+            m_dirty_text = true;
+        }
+
+        update_layout();
+
+
         if (!is_visible()) {
             return;
         }

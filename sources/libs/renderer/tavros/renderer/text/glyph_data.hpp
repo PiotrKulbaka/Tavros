@@ -1,6 +1,6 @@
 #pragma once
 
-#include <tavros/renderer/text/font/font.hpp>
+#include <tavros/assets/font/font.hpp>
 
 namespace tavros::renderer
 {
@@ -17,15 +17,15 @@ namespace tavros::renderer
     struct glyph_c
     {
         /// Font used to rasterize this glyph.
-        const font* font = nullptr;
+        const assets::font* font = nullptr;
 
         /// Unicode codepoint represented by this glyph.
         char32 codepoint = 0;
 
-        /// Glyph size in pixels.
+        /// Glyph size.
         float size = 0.0f;
 
-        /// Horizontal advance to the next glyph (including kerning), in pixels.
+        /// Horizontal advance to the next glyph (including kerning).
         float step_x = 0.0f;
 
         /// Vertical ascent from baseline to glyph top (usually negative).
@@ -33,9 +33,6 @@ namespace tavros::renderer
 
         /// Vertical descent from baseline to glyph bottom (usually positive).
         float descent_y = 0.0f;
-
-        /// Glyph sdf size
-        float sdf_pad_pix = 0.0f;
     };
 
 } // namespace tavros::renderer

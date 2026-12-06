@@ -7,8 +7,6 @@
 #include <tavros/renderer/text/glyph_data.hpp>
 #include <tavros/renderer/text/line_data.hpp>
 
-#include <cwctype>
-
 namespace tavros::renderer
 {
 

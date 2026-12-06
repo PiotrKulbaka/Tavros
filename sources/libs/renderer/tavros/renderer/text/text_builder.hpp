@@ -1,9 +1,10 @@
 #pragma once
 
 #include <tavros/core/nonconstructable.hpp>
-#include <tavros/core/utf8.hpp>
+#include <tavros/core/utf.hpp>
 #include <tavros/core/archetype.hpp>
 #include <tavros/core/containers/vector.hpp>
+#include <tavros/assets/font/font.hpp>
 #include <tavros/renderer/text/glyph_data.hpp>
 #include <tavros/renderer/text/line_data.hpp>
 #include <tavros/renderer/components/all.hpp>
@@ -18,7 +19,6 @@ namespace tavros::renderer
      *
      * Builds and modifies an archetype containing:
      *  - glyph_c
-     *  - atlas_rect_t
      *  - rect_layout_c
      *
      * Responsibilities:
@@ -78,8 +78,8 @@ namespace tavros::renderer
          * @param  font_size Font size scaling factor.
          * @return Number of appended glyphs.
          */
-        template<core::archetype_with<glyph_c, atlas_rect_t, rect_layout_c> Text>
-        static size_t append_text(Text& text, core::string_view str, const font* fnt, float font_size)
+        template<core::archetype_with<glyph_c> Text>
+        static size_t append_text(Text& text, core::string_view str, const assets::font* fnt, float font_size)
         {
             TAV_ASSERT(fnt != nullptr);
 
@@ -114,7 +114,7 @@ namespace tavros::renderer
          * @param  font_size New font size scaling factor.
          */
         template<core::archetype_with<glyph_c> Text>
-        static void set_style(Text& text, size_t first, size_t count, const font* fnt, float font_size)
+        static void set_style(Text& text, size_t first, size_t count, const assets::font* fnt, float font_size)
         {
             TAV_ASSERT(fnt != nullptr);
             TAV_ASSERT(first <= text.size());
@@ -140,12 +140,12 @@ namespace tavros::renderer
          * Computes glyph metrics, kerning, atlas entries and layout rectangles
          * for the specified range. Adjacent kerning pairs are updated when needed.
          *
-         * @tparam Text  Archetype containing glyph_c, atlas_rect_t and rect_layout_c.
+         * @tparam Text  Archetype containing glyph_c and rect_layout_c.
          * @param  text  Target text container.
          * @param  first Index of the first glyph to resolve.
          * @param  count Number of glyphs to resolve.
          */
-        template<core::archetype_with<glyph_c, atlas_rect_t, rect_layout_c> Text>
+        template<core::archetype_with<glyph_c, rect_layout_c> Text>
         static void resolve_metrics(Text& text, size_t first, size_t count) noexcept
         {
             TAV_ASSERT(first <= text.size());
@@ -171,9 +171,10 @@ namespace tavros::renderer
                 prev_g.step_x = step_x * prev_g.size;
             }
 
-            text.view<glyph_c, atlas_rect_t, rect_layout_c>()
-                .each_n_indexed(first, count, [&](size_t i, glyph_c& g, atlas_rect_t& r, rect_layout_c& l) {
-                    const auto& gi = g.font->get_glyph_info(g.font->find_glyph(g.codepoint));
+            text.view<glyph_c, rect_layout_c>()
+                .each_n_indexed(first, count, [&](size_t i, glyph_c& g, rect_layout_c& l) {
+                    const auto  glyph_index = g.font->find_glyph(g.codepoint);
+                    const auto& gi = g.font->get_glyph_info(glyph_index);
 
                     auto step_x = gi.metrics.advance.x;
                     // Apply kerning with the next glyph if it exists and uses the same font
@@ -182,24 +183,19 @@ namespace tavros::renderer
                     }
 
                     const auto& fm = g.font->get_font_metrics();
-                    auto        pad = fm.sdf_padding_pix * g.size;
 
                     g.step_x = step_x * g.size;
                     g.ascent_y = -fm.ascent_y * g.size;
                     g.descent_y = -fm.descent_y * g.size;
-                    g.sdf_pad_pix = pad;
-
-                    // Update atlas rectangle for the glyph, or set to zero if it's a whitespace character
-                    r = core::is_unicode_whitespace(g.codepoint) ? atlas_rect_t{0, 0, 0, 0} : gi.entry;
 
                     // Update layout rectangle with a font size and padding
                     auto b = gi.metrics.bearing * g.size;
                     auto s = gi.metrics.size * g.size;
 
-                    l.value.min.x = b.x - pad;
-                    l.value.min.y = b.y - s.y - pad;
-                    l.value.max.x = b.x + s.x + pad;
-                    l.value.max.y = b.y + pad;
+                    l.value.min.x = b.x;
+                    l.value.min.y = b.y - s.y;
+                    l.value.max.x = b.x + s.x;
+                    l.value.max.y = b.y;
                 });
         }
     };

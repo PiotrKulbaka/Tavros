@@ -22,7 +22,41 @@ namespace tavros::core
      * @param out  Output pointer that receives the position after the parsed sequence.
      * @return The decoded Unicode code point, or 0xFFFD (replacement character) on error.
      */
-    char32 extract_utf8_codepoint(const char* text, const char* end, const char** out);
+    char32 extract_utf8_codepoint(const char* text, const char* end, const char** out) noexcept;
+
+    /**
+     * @brief Writes a code point as a UTF-8 sequence.
+     *
+     * Surrogates and values above 0x10FFFF are written as U+FFFD.
+     *
+     * @param out Buffer with room for at least 4 bytes.
+     * @return Position after the written bytes.
+     */
+    char* encode_utf8_codepoint(char32 cp, char* out) noexcept;
+
+    /**
+     * @brief Extracts a single Unicode code point from a UTF-16 sequence.
+     *
+     * The code units must be in the byte order of the processor. Works like
+     * extract_utf8_codepoint(): an unpaired surrogate returns the replacement
+     * character (`U+FFFD`), and if `text == end`, returns `0`.
+     *
+     * @param text Pointer to the start of the sequence.
+     * @param end  Pointer to one past the last code unit.
+     * @param out  Output pointer that receives the position after the parsed sequence.
+     */
+    char32 extract_utf16_codepoint(const char16* text, const char16* end, const char16** out) noexcept;
+
+    /**
+     * @brief Writes a code point as a UTF-16 sequence.
+     *
+     * Code units are written in the byte order of the processor. Surrogates and
+     * values above 0x10FFFF are written as U+FFFD.
+     *
+     * @param out Buffer with room for at least 2 code units.
+     * @return Position after the written code units.
+     */
+    char16* encode_utf16_codepoint(char32 cp, char16* out) noexcept;
 
     /**
      * @brief Check whether a codepoint is a Unicode line break character.

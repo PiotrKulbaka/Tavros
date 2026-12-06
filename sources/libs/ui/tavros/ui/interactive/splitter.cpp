@@ -76,17 +76,6 @@ namespace tavros::ui
         return m_dragging || (m_is_entered && is_enabled() && handle_contains(m_mouse_pos));
     }
 
-    void splitter_view::resolve(ui_context& ctx)
-    {
-        if (m_style_revision != ctx.style_revision()) {
-            m_scale = ctx.pt_to_px(1.0f);
-            m_handle_size = std::max(1.0f, std::round(ctx.pt_to_px(3.0f)));
-            m_style_revision = ctx.style_revision();
-        }
-
-        view::resolve(ctx);
-    }
-
     math::vec2 splitter_view::measure(math::vec2 available_border_box_size) noexcept
     {
         const auto available = resolve_content_avail(available_border_box_size);
@@ -126,6 +115,13 @@ namespace tavros::ui
 
     void splitter_view::draw(ui_context& ctx)
     {
+        if (m_style_revision != ctx.style_revision()) {
+            m_scale = ctx.pt_to_px(1.0f);
+            m_handle_size = std::max(1.0f, std::round(ctx.pt_to_px(3.0f)));
+            m_style_revision = ctx.style_revision();
+        }
+
+
         if (!is_visible()) {
             return;
         }

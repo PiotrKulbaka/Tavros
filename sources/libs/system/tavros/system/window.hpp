@@ -222,7 +222,11 @@ namespace tavros::system
          */
         virtual void on_mouse_wheel(mouse_event_args& e);
 
-        virtual void on_mouse_capture_lost(mouse_capture_lost_event_args& e) {};
+        /**
+         * @brief Called when the mouse capture is lost.
+         * @param e Mouse capture lost event arguments.
+         */
+        virtual void on_mouse_capture_lost(mouse_capture_lost_event_args& e);
 
         /**
          * @brief Called when a key is pressed down.

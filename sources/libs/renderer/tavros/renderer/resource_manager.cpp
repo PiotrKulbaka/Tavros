@@ -5,7 +5,7 @@
 #include <tavros/core/debug/debug.hpp>
 #include <tavros/renderer/shaders/shader_source_provider.hpp>
 #include <tavros/renderer/texture/texture_uploader.hpp>
-#include <tavros/renderer/text/font/truetype_font.hpp>
+#include <tavros/renderer/text/font_desc.hpp>
 
 namespace
 {
@@ -113,8 +113,8 @@ namespace
     class shader_provider : public tavros::renderer::shader_source_provider
     {
     public:
-        explicit shader_provider(tavros::assets::asset_manager* am)
-            : m_am(am)
+        explicit shader_provider(tavros::core::shared_ptr<tavros::assets::asset_manager> am)
+            : m_am(std::move(am))
         {
         }
 
@@ -124,47 +124,30 @@ namespace
         }
 
     private:
-        tavros::assets::asset_manager* m_am;
+        tavros::core::shared_ptr<tavros::assets::asset_manager> m_am;
     };
 
-
-    class font_placeholder final : public tavros::renderer::font
+    class font_data_provider : public tavros::assets::font_data_provider
     {
     public:
-        font_placeholder(tavros::renderer::font_atlas* atlas)
-            : m_atlas(atlas)
-        {
-            m_atlas->register_font(this);
-        }
-
-        ~font_placeholder() noexcept override
-        {
-            m_atlas->unreg_font(this);
-        }
-
-        tavros::math::isize2 glyph_bitmap_size_internal(glyph_index, float, float) const noexcept override
-        {
-            return tavros::math::isize2(0, 0);
-        }
-
-        void bake_glyph_bitmap_internal(glyph_index, float, float, tavros::core::buffer_view<uint8>, uint32) const noexcept override
+        explicit font_data_provider(tavros::core::shared_ptr<tavros::assets::asset_manager> am)
+            : m_am(std::move(am))
         {
         }
 
-        float get_kerning_internal(char32 cp1, char32 cp2) const noexcept override
+        tavros::core::dynamic_buffer<uint8> load(tavros::core::string_view path) override
         {
-            TAV_UNUSED(cp1);
-            TAV_UNUSED(cp2);
-            return 0.0f;
+            return m_am->read_binary(path);
         }
 
     private:
-        tavros::renderer::font_atlas* m_atlas;
+        tavros::core::shared_ptr<tavros::assets::asset_manager> m_am;
     };
 
-    constexpr tavros::core::string_view k_default_font_name = "$builtin_default_font";
+    constexpr const char* k_default_font_name = "Default";
 
 } // namespace
+
 
 namespace tavros::renderer
 {
@@ -174,11 +157,15 @@ namespace tavros::renderer
         , m_upctx(gdevice)
         , m_am(am)
         , m_ws(ws)
-        , m_sl(std::move(core::make_unique<shader_provider>(am.get())))
+        , m_sl(std::move(core::make_unique<shader_provider>(am)))
         , m_flip_on_load(false)
+        , m_font_lib(core::make_unique<font_data_provider>(am))
     {
         set_material_load_params({});
         create_default_textures();
+
+        const auto* default_font = load_font("builtin://fonts/Consola-Mono.ttf");
+        m_font_aliases[k_default_font_name] = default_font;
 
         for (size_t i = 0; i < k_preset_infos.size(); ++i) {
             auto info = k_preset_infos[i];
@@ -204,11 +191,6 @@ namespace tavros::renderer
 
     void resource_manager::begin_frame() noexcept
     {
-        if (!m_is_init) {
-            m_default_font = load_font_from_file(k_default_font_name, "builtin://fonts/Consola-Mono.ttf");
-            m_is_init = true;
-        }
-
         m_tex_reg.sync();
         m_mt_reg.sync();
         m_rt_reg.sync();
@@ -246,110 +228,73 @@ namespace tavros::renderer
         TAV_UNREACHABLE();
     }
 
-    rhi::texture_handle resource_manager::fonts_texture() const noexcept
+    const assets::font* resource_manager::load_font_file(core::string_view path)
     {
-        return m_fonts_texture;
-    }
-
-    font_ref resource_manager::load_font_from_file(core::string_view name, core::string_view path)
-    {
-        auto slot = m_fnt_reg.make_slot(name);
-
-        if (slot.second) {
-            core::dynamic_buffer<uint8> font_data;
-            try {
-                font_data = m_am->read_binary(path);
-            } catch (const core::file_error&) {
-                logger.error("Failed to open font '{}'", path);
-                m_fnt_reg.publish_failed(slot.first);
-                update_font_atlas();
-                return slot.first;
-            }
-
-            font_desc::codepoint_range range[] = {
-                {0x0, 0x7f},
-                {0xab, 0xbb},
-                {0x401, 0x401},
-                {0x410, 0x44F},
-                {0x451, 0x451},
-                {0x2012, 0x2014},
-                {0x2022, 0x2026},
-                {0x2022, 0x2026},
-                {0xfffd, 0xfffd},
-            };
-
-            auto fnt = core::make_unique<truetype_font>(&m_fnt_atlas, std::move(font_data), range);
-            m_fnt_reg.publish(slot.first, std::move(fnt));
-            update_font_atlas();
+        if (const assets::font* fnt = m_font_lib.try_get(path)) {
+            return fnt;
         }
 
-        return slot.first;
+        try {
+            return m_font_lib.load(path, path);
+        } catch (const core::file_error&) {
+            logger.error("Failed to open font file '{}'", path);
+        } catch (const core::format_error&) {
+            logger.error("Invalid font file '{}'", path);
+        }
+
+        return nullptr;
     }
 
-    font_ref resource_manager::load_font(core::string_view name)
+    const assets::font* resource_manager::load_font(core::string_view name)
     {
-        auto slot = m_fnt_reg.make_slot(name);
+        if (auto it = m_font_aliases.find(name); it != m_font_aliases.end()) {
+            return it->second;
+        }
 
-        if (slot.second) {
+        const assets::font* fnt = nullptr;
+
+        if (auto node = m_ws->resolve_path(name)) {
             font_desc         desc;
             core::diagnostics ds;
-
-            tavros::tef::schema<font_desc>::deserialize(m_ws->resolve_path(name), desc, ds);
-            if (ds.error_count() > 0 || ds.fatal_count() > 0) {
-                logger.error("Failed to load named font '{}'", name);
-                logger.flush(ds);
-                m_fnt_reg.publish_failed(slot.first);
-                update_font_atlas();
-                return slot.first;
-            }
+            tef::schema<font_desc>::deserialize(node, desc, ds);
 
             if (ds.total_count() > 0) {
                 logger.flush(ds);
             }
-
-            core::dynamic_buffer<uint8> font_data;
-            try {
-                font_data = m_am->read_binary(desc.path());
-            } catch (const core::file_error&) {
-                logger.error("Failed to open font '{}'", desc.path());
-                m_fnt_reg.publish_failed(slot.first);
-                update_font_atlas();
-                return slot.first;
+            if (ds.error_count() > 0 || ds.fatal_count() > 0) {
+                logger.error("Invalid font description '{}'", name);
+                return nullptr;
             }
 
-            auto fnt = core::make_unique<truetype_font>(&m_fnt_atlas, std::move(font_data), desc.codepoint_ranges());
-            m_fnt_reg.publish(slot.first, std::move(fnt));
-            update_font_atlas();
+            fnt = load_font_file(desc.path);
+
+            if (fnt && !desc.family.empty()) {
+                m_font_aliases.try_emplace(core::string(desc.family), fnt);
+            }
+        } else {
+            fnt = load_font_file(name);
         }
 
-        return slot.first;
-    }
-
-    font_ref resource_manager::find_font(core::string_view name) noexcept
-    {
-        if (name == k_default_font_name) {
-            return m_default_font;
-        }
-
-        auto fnt = m_fnt_reg.find(name);
         if (fnt) {
-            m_fnt_reg.acquire(fnt);
+            m_font_aliases.try_emplace(core::string(name), fnt);
+        } else {
+            logger.error("Failed to load font '{}'", name);
         }
+
         return fnt;
     }
 
-    font_ref resource_manager::default_font() const noexcept
+    const assets::font* resource_manager::try_get_font(core::string_view name)
     {
-        return m_default_font;
+        if (auto it = m_font_aliases.find(name); it != m_font_aliases.end()) {
+            return it->second;
+        }
+        return nullptr;
     }
 
-    void resource_manager::release_font(font_ref fnt)
+    const assets::font* resource_manager::default_font() const noexcept
     {
-        if (fnt.get() == m_default_font.get()) {
-            return;
-        }
-
-        m_fnt_reg.release(fnt);
+        return m_font_aliases.at(k_default_font_name);
     }
 
     texture_ref resource_manager::load_texture(core::string_view name)
@@ -500,43 +445,6 @@ namespace tavros::renderer
     rhi::sampler_handle resource_manager::sampler(sampler_preset preset) const noexcept
     {
         return m_samplers[static_cast<uint32>(preset)];
-    }
-
-    void resource_manager::update_font_atlas()
-    {
-        m_fnt_reg.sync();
-        if (m_fnt_atlas.need_to_recreate_atlas()) {
-            auto atlas_un = m_fnt_atlas.invalidate_old_and_bake_new_atlas(64.0f, 16.0f);
-
-            auto atlas_sn = atlas_un;
-            {
-                auto*       p = atlas_sn.data();
-                const auto* end_p = p + atlas_sn.size_bytes();
-                while (p < end_p) {
-                    int32 s = 128 - static_cast<int32>(*p);
-                    s = math::clamp(s, -128, 127);
-                    *p = static_cast<uint8>(static_cast<int8>(s));
-                    ++p;
-                }
-            }
-
-            auto tex = m_gdevice->create_texture(
-                rhi::texture_create_info{
-                    .label = "font_atlas",
-                    .type = rhi::texture_type::texture_2d,
-                    .format = rhi::pixel_format::r8sn,
-                    .width = atlas_sn.width(),
-                    .height = atlas_sn.height(),
-                    .usage = rhi::k_default_texture_usage
-                }
-            );
-            texture_uploader::upload_2d(tex, atlas_sn, {}, 0, m_upctx, m_flip_on_load);
-
-            if (m_fonts_texture) {
-                m_gdevice->destroy_texture(m_fonts_texture);
-            }
-            m_fonts_texture = tex;
-        }
     }
 
     void resource_manager::create_default_textures()

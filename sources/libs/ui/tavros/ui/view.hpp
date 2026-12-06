@@ -95,17 +95,11 @@ namespace tavros::ui
          */
         aabb2 content_box() const noexcept;
 
-
         void    set_horizontal_alignment(h_align align) noexcept; // Self alignment
         h_align horizontal_alignment() const noexcept;            // Self alignment
 
         void    set_vertical_alignment(v_align align) noexcept;   // Self alignment
         v_align vertical_alignment() const noexcept;              // Self alignment
-
-        /**
-         * @brief Executes a full layout and visual state resolution pass down the subtree.
-         */
-        virtual void resolve(ui_context& ctx);
 
         /**
          * @brief First layout pass (Measure): computes the widget's desired size.

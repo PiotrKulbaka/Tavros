@@ -45,7 +45,17 @@ namespace tavros::ui
         m_style_revision = 0;
     }
 
-    void button_view::resolve(ui_context& ctx)
+    math::vec2 button_view::measure(math::vec2 available_border_box_size) noexcept
+    {
+        TAV_UNUSED(available_border_box_size);
+
+        m_text.set_line_wrap_width(-1.0f);
+        m_text_layout = m_text.layout();
+
+        return resolve_desired_size(m_text_layout.size());
+    }
+
+    void button_view::draw(ui_context& ctx)
     {
         if (m_style_revision != ctx.style_revision()) {
             const auto& s = ctx.style();
@@ -57,13 +67,8 @@ namespace tavros::ui
                 set_min_size(math::vec2(0.0f, s.control_height));
             }
 
-            auto* rm = &*ctx.render_system().resource_manager();
-            auto  fnt = s.font_family.empty() ? rm->default_font() : rm->load_font(s.font_family);
-            if (fnt.is_failed()) {
-                rm->release_font(fnt);
-                fnt = rm->default_font();
-            }
-            m_text.set_font(fnt);
+
+            m_text.set_font(ctx.load_font(s.font_family));
             m_text.set_font_size(ctx.pt_to_px(m_font_size));
 
             m_style_revision = ctx.style_revision();
@@ -79,21 +84,6 @@ namespace tavros::ui
             m_key_pressed = false;
         }
 
-        view::resolve(ctx);
-    }
-
-    math::vec2 button_view::measure(math::vec2 available_border_box_size) noexcept
-    {
-        TAV_UNUSED(available_border_box_size);
-
-        m_text.set_line_wrap_width(-1.0f);
-        m_text_layout = m_text.layout();
-
-        return resolve_desired_size(m_text_layout.size());
-    }
-
-    void button_view::draw(ui_context& ctx)
-    {
         view::draw(ctx);
 
         if (!is_visible()) {

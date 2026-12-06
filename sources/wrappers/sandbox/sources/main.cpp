@@ -1661,9 +1661,6 @@ public:
         m_label.set_text_color(rainbow_color(time_sec));
         m_label.set_outline_color(inv_color(rainbow_color(time_sec)));
 
-
-        auto tex123 = m_renderer->resource_manager()->fonts_texture();
-
         if (static_cast<int32>(time_sec) % 10 < 5) {
             m_label.set_font_size(18.0f);
             m_label.set_text("Пример текста размером 18 pt.\nВторая строка для сравнения.");
@@ -1672,7 +1669,6 @@ public:
             m_label.set_text("Пример текста размером 24 pt.\nВторая строка для сравнения.");
         }
 
-        m_ui->resolve();
         m_ui->layout({0.0f, 0.0f, static_cast<float>(m_input_manager.window_size().width), static_cast<float>(m_input_manager.window_size().height)});
         m_ui->update(delta_time_sec);
         m_ui->draw();
@@ -1722,12 +1718,6 @@ private:
         m_skybox_pipeline = rm->load_material("mt.skybox");
         m_world_grid_pipeline = rm->load_material("mt.world_grid");
         rm->set_material_load_params({}, 1, rhi::pixel_format::none);
-
-        m_font = rm->load_font("fnt.consola_mono");
-        // m_font = rm->load_font("fnt.droid_sans");
-        m_font = rm->load_font("fnt.home_video");
-        // m_font = rm->load_font("fnt.noto_sans_regular");
-        // m_font = rm->load_font("fnt.roboto_medium");
 
         m_ui = tavros::core::make_unique<tavros::ui::root_view>(m_renderer);
         m_ui->set_root(&m_root_view);
@@ -2042,9 +2032,6 @@ private:
 
     tavros::renderer::material_ref m_world_grid_pipeline;
     tavros::renderer::material_ref m_skybox_pipeline;
-
-    tavros::renderer::font_ref m_font;
-
 
     tavros::core::shared_ptr<tavros::renderer::ui_renderer> m_uir;
 

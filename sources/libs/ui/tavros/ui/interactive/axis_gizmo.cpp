@@ -88,18 +88,6 @@ namespace tavros::ui
         m_on_orbit = std::move(handler);
     }
 
-    void axis_gizmo_view::resolve(ui_context& ctx)
-    {
-        if (m_style_revision != ctx.style_revision()) {
-            m_text.set_font(ctx.render_system().resource_manager()->default_font());
-            m_default_size = ctx.pt_to_px(120.0f);
-            m_drag_threshold = ctx.pt_to_px(3.0f);
-            m_style_revision = ctx.style_revision();
-        }
-
-        view::resolve(ctx);
-    }
-
     math::vec2 axis_gizmo_view::measure(math::vec2 available_border_box_size) noexcept
     {
         TAV_UNUSED(available_border_box_size);
@@ -109,6 +97,14 @@ namespace tavros::ui
 
     void axis_gizmo_view::draw(ui_context& ctx)
     {
+        if (m_style_revision != ctx.style_revision()) {
+            m_text.set_font(ctx.load_font(ctx.style().font_family));
+            m_default_size = ctx.pt_to_px(120.0f);
+            m_drag_threshold = ctx.pt_to_px(3.0f);
+            m_style_revision = ctx.style_revision();
+        }
+
+
         if (!is_visible()) {
             return;
         }
@@ -166,7 +162,7 @@ namespace tavros::ui
                     std::floor(end.center.x - layout.min.x - size.x * 0.5f),
                     std::floor(end.center.y - layout.min.y - size.y * 0.5f)
                 );
-                const auto text_color = is_hovered ? math::color32(0xFFFFFFFF) : with_alpha(math::color32(0xFF808080), alpha);
+                const auto text_color = is_hovered ? math::color32(0xFFFFFFFF) : with_alpha(math::color32(0xFF000000), alpha);
 
                 draw_text(ctx, m_text, origin, text_color);
             }

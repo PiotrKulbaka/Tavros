@@ -45,7 +45,6 @@ namespace tavros::ui
         /// Invoked when the user presses Enter
         void set_on_submit(text_handler handler);
 
-        void       resolve(ui_context& ctx) override;
         math::vec2 measure(math::vec2 available_border_box_size) noexcept override;
         void       update(float dt) override;
         void       draw(ui_context& ctx) override;

@@ -217,7 +217,10 @@ namespace
     }
 
     // tex - fills only for sdf shapes, otherwise ignored
-    void build_shape(const data_t& d, tavros::core::item_view<tavros::renderer::draw_shape_t> view, cmd_t::shape_t& out, tavros::renderer::rhi::texture_handle& sdf_tex)
+    void build_shape(
+        const data_t& d, tavros::core::item_view<tavros::renderer::draw_shape_t> view, cmd_t::shape_t& out,
+        tavros::renderer::rhi::texture_handle& sdf_tex, tavros::renderer::rhi::texture_handle fallback_tex
+    )
     {
         if (!view.valid()) {
             return; // flags == none
@@ -283,7 +286,7 @@ namespace
             out.half_y = f.half_y;
             out.arg0 = math::vec2(f.atlas_rect.x, f.atlas_rect.y);
             out.arg1 = math::vec2(f.atlas_rect.z, f.atlas_rect.w);
-            sdf_tex = f.tex;
+            sdf_tex = f.tex.valid() ? f.tex : fallback_tex;
             break;
         }
         }
@@ -297,12 +300,11 @@ namespace
     {
         tavros::renderer::ui_render_pass::ui_cmd_entry e;
         e.z = cmd.z_order;
-        e.tex = {debug_tex, white_tex, white_tex};
 
         build_brush(d, cmd.brush, e.cmd.brush);
         build_pattern(d, cmd.pattern, e.cmd.pattern);
-        build_shape(d, cmd.draw_shape, e.cmd.draw_shape, e.tex.draw_sdf);
-        build_shape(d, cmd.cut_shape, e.cmd.cut_shape, e.tex.cut_sdf);
+        build_shape(d, cmd.draw_shape, e.cmd.draw_shape, e.tex.draw_sdf, white_tex);
+        build_shape(d, cmd.cut_shape, e.cmd.cut_shape, e.tex.cut_sdf, white_tex);
 
         e.cmd.sprite.z_index = cmd.z_order;
 
@@ -314,7 +316,7 @@ namespace
             e.cmd.sprite.half_y = sp.half_y;
             e.cmd.sprite.src_xy = math::vec2(sp.atlas_rect.x, sp.atlas_rect.y);
             e.cmd.sprite.src_wh = math::vec2(sp.atlas_rect.z, sp.atlas_rect.w);
-            e.tex.sprite = sp.tex;
+            e.tex.sprite = sp.tex.valid() ? sp.tex : debug_tex;
         }
 
         if (cmd.scissor.valid()) {
@@ -326,9 +328,30 @@ namespace
         return e;
     }
 
-    bool same_textures(const batch_tex_t& a, const batch_tex_t& b) noexcept
+    // Invalid handle means "don't care": any texture may be bound to this slot
+    bool compatible(tavros::renderer::rhi::texture_handle a, tavros::renderer::rhi::texture_handle b) noexcept
     {
-        return a.sprite == b.sprite && a.draw_sdf == b.draw_sdf && a.cut_sdf == b.cut_sdf;
+        return !a.valid() || !b.valid() || a == b;
+    }
+
+    bool compatible(const batch_tex_t& a, const batch_tex_t& b) noexcept
+    {
+        return compatible(a.sprite, b.sprite)
+            && compatible(a.draw_sdf, b.draw_sdf)
+            && compatible(a.cut_sdf, b.cut_sdf);
+    }
+
+    void fill_empty(batch_tex_t& dst, const batch_tex_t& src) noexcept
+    {
+        if (!dst.sprite.valid()) {
+            dst.sprite = src.sprite;
+        }
+        if (!dst.draw_sdf.valid()) {
+            dst.draw_sdf = src.draw_sdf;
+        }
+        if (!dst.cut_sdf.valid()) {
+            dst.cut_sdf = src.cut_sdf;
+        }
     }
 } // namespace
 
@@ -389,12 +412,24 @@ namespace tavros::renderer
         for (uint32 i = 0; i < m_entries.size(); ++i) {
             const auto& e = m_entries[i];
 
-            if (m_batches.empty() || !same_textures(m_batches.back().tex, e.tex)) {
+            if (m_batches.empty() || !compatible(m_batches.back().tex, e.tex)) {
                 m_batches.push_back(ui_batch{i, 0, e.tex});
+            } else {
+                fill_empty(m_batches.back().tex, e.tex);
             }
 
             m_batches.back().count++;
             m_draw_commands.push_back(e.cmd);
+        }
+
+        // Slots unused by a batch keep the previous binding
+        for (size_t i = 1; i < m_batches.size(); ++i) {
+            fill_empty(m_batches[i].tex, m_batches[i - 1].tex);
+        }
+
+        // Leading batches take the binding that will be needed later
+        for (size_t i = m_batches.size(); i > 1; --i) {
+            fill_empty(m_batches[i - 2].tex, m_batches[i - 1].tex);
         }
 
         // Upload to GPU

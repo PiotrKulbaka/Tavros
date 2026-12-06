@@ -84,7 +84,15 @@ namespace tavros::ui
         m_on_value_change = std::move(handler);
     }
 
-    void drag_value_view::resolve(ui_context& ctx)
+    math::vec2 drag_value_view::measure(math::vec2 available_border_box_size) noexcept
+    {
+        TAV_UNUSED(available_border_box_size);
+
+        // The width does not depend on the value, so the layout does not jitter while dragging
+        return resolve_desired_size(math::vec2(m_default_width, m_line_height));
+    }
+
+    void drag_value_view::draw(ui_context& ctx)
     {
         if (!is_enabled()) {
             m_editing = false;
@@ -94,16 +102,9 @@ namespace tavros::ui
         if (m_style_revision != ctx.style_revision()) {
             const auto& s = ctx.style();
 
-            auto* rm = &*ctx.render_system().resource_manager();
-            auto  fnt = s.font_family.empty() ? rm->default_font() : rm->load_font(s.font_family);
-            if (fnt.is_failed()) {
-                rm->release_font(fnt);
-                fnt = rm->default_font();
-            }
-
             const float font_px = ctx.pt_to_px(m_font_size);
             for (auto* t : {&m_label_text, &m_value_text}) {
-                t->set_font(fnt);
+                t->set_font(ctx.load_font(s.font_family));
                 t->set_font_size(font_px);
                 t->set_line_wrap_width(-1.0f);
             }
@@ -117,19 +118,6 @@ namespace tavros::ui
             m_dirty_value = true;
         }
 
-        text_input_view::resolve(ctx);
-    }
-
-    math::vec2 drag_value_view::measure(math::vec2 available_border_box_size) noexcept
-    {
-        TAV_UNUSED(available_border_box_size);
-
-        // The width does not depend on the value, so the layout does not jitter while dragging
-        return resolve_desired_size(math::vec2(m_default_width, m_line_height));
-    }
-
-    void drag_value_view::draw(ui_context& ctx)
-    {
         if (m_editing) {
             text_input_view::draw(ctx);
             return;

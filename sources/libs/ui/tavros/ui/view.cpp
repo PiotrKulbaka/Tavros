@@ -230,11 +230,6 @@ namespace tavros::ui
         return m_v_align;
     }
 
-    void view::resolve(ui_context& ctx)
-    {
-        TAV_UNUSED(ctx);
-    }
-
     math::vec2 view::measure(math::vec2 available_border_box_size) noexcept
     {
         TAV_UNUSED(available_border_box_size);

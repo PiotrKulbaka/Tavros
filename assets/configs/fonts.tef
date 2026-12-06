@@ -1,63 +1,14 @@
-fnt = {
-    consola_mono = {
-        path = "fonts/Consola-Mono.ttf"
-        codepoints = 
-            {first = 0x0 last = 0x7f}
-            {first = 0xab last = 0xbb}
-            {first = 0x401 last = 0x401}   # RU Ё
-            {first = 0x410 last = 0x44F}   # RU А-Яа-я
-            {first = 0x451 last = 0x451}   # RU ё
-            {first = 0x2012 last = 0x2014} # dash
-            {first = 0x2022 last = 0x2026} # circle, riangle, one dot, two dot, three dot
-            {first = 0xfffd last = 0xfffd} # replacement character
-    }
-    droid_sans = {
-        path = "fonts/Consola-Mono.ttf"
-        codepoints = 
-            {first = 0x0 last = 0x7f}
-            {first = 0xab last = 0xbb}
-            {first = 0x401 last = 0x401}   # RU Ё
-            {first = 0x410 last = 0x44F}   # RU А-Яа-я
-            {first = 0x451 last = 0x451}   # RU ё
-            {first = 0x2012 last = 0x2014} # dash
-            {first = 0x2022 last = 0x2026} # circle, riangle, one dot, two dot, three dot
-            {first = 0xfffd last = 0xfffd} # replacement character
-    }
-    home_video = {
+fonts = {
+    home-video = {
         path = "fonts/HomeVideo.ttf"
-        codepoints = 
-            {first = 0x0 last = 0x7f}
-            {first = 0xab last = 0xbb}
-            {first = 0x401 last = 0x401}   # RU Ё
-            {first = 0x410 last = 0x44F}   # RU А-Яа-я
-            {first = 0x451 last = 0x451}   # RU ё
-            {first = 0x2012 last = 0x2014} # dash
-            {first = 0x2022 last = 0x2026} # circle, riangle, one dot, two dot, three dot
-            {first = 0xfffd last = 0xfffd} # replacement character
+        family = "Home Video"
     }
-    noto_sans_regular = {
+    noto-sans-regular = {
         path = "fonts/NotoSans-Regular.ttf"
-        codepoints = 
-            {first = 0x0 last = 0x7f}
-            {first = 0xab last = 0xbb}
-            {first = 0x401 last = 0x401}   # RU Ё
-            {first = 0x410 last = 0x44F}   # RU А-Яа-я
-            {first = 0x451 last = 0x451}   # RU ё
-            {first = 0x2012 last = 0x2014} # dash
-            {first = 0x2022 last = 0x2026} # circle, riangle, one dot, two dot, three dot
-            {first = 0xfffd last = 0xfffd} # replacement character
+        family = "Noto Sans noto_sans_regular"
     }
-    roboto_medium = {
+    roboto-medium = {
         path = "fonts/Roboto-Medium.ttf"
-        codepoints = 
-            {first = 0x0 last = 0x7f}
-            {first = 0xab last = 0xbb}
-            {first = 0x401 last = 0x401}   # RU Ё
-            {first = 0x410 last = 0x44F}   # RU А-Яа-я
-            {first = 0x451 last = 0x451}   # RU ё
-            {first = 0x2012 last = 0x2014} # dash
-            {first = 0x2022 last = 0x2026} # circle, riangle, one dot, two dot, three dot
-            {first = 0xfffd last = 0xfffd} # replacement character
+        family = "Roboto Medium"
     }
 }
-

@@ -54,12 +54,11 @@ namespace tavros::ui
         /// Double click or Enter
         void set_on_activate(node_handler handler);
 
-        void       resolve(ui_context& ctx) override;
         math::vec2 measure(math::vec2 available_border_box_size) noexcept override;
         void       update(float dt) override;
         void       draw(ui_context& ctx) override;
 
-        void on_mouse_down(const mouse_up_event_args& e) override;
+        void on_mouse_down(const mouse_down_event_args& e) override;
         void on_mouse_move(const mouse_move_event_args& e) override;
         void on_mouse_wheel(const mouse_wheel_event_args& e) override;
         void on_key_down(const keyboard_key_down_event_args& e) override;

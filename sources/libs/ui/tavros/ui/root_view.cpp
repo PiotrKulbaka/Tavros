@@ -1,31 +1,5 @@
 #include <tavros/ui/root_view.hpp>
 
-#include <tavros/core/logger/logger.hpp>
-#include <tavros/core/debug/assert.hpp>
-#include <tavros/core/debug/unreachable.hpp>
-
-namespace
-{
-    tavros::core::logger logger("root_view");
-
-    template<class Test, class Func>
-    void traverse_preorder(tavros::ui::view* node, Test&& test, Func&& func)
-    {
-        if (!node) {
-            return;
-        }
-
-        if (!test(node)) {
-            return;
-        }
-
-        func(node);
-        for (auto child = node->first_child(); child; child = child->next()) {
-            traverse_preorder(child, std::forward<Test>(test), std::forward<Func>(func));
-        }
-    }
-} // namespace
-
 namespace tavros::ui
 {
 
@@ -37,15 +11,6 @@ namespace tavros::ui
 
     root_view::~root_view() noexcept
     {
-    }
-
-    void root_view::resolve()
-    {
-        if (!m_root) {
-            return;
-        }
-
-        traverse_preorder(m_root, [&](auto* n) { return n->is_enabled(); }, [&](auto* n) { n->resolve(m_ctx); });
     }
 
     void root_view::process_input(input::event_args_queue_view events) noexcept
@@ -94,6 +59,7 @@ namespace tavros::ui
             return;
         }
 
+        m_ctx.update_font_atlas();
         m_root->draw(m_ctx);
         m_rs->add_data(renderer::fd_ui_draw_data{std::move(m_ctx.ui_renderer().take())});
     }

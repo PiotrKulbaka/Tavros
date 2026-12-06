@@ -26,8 +26,6 @@ namespace tavros::ui
 
         bool is_word_wrap_enabled() const noexcept;
 
-        void resolve(ui_context& ctx) override;
-
         math::vec2 measure(math::vec2 available_border_box_size) noexcept override;
 
         core::string_view text() const noexcept;

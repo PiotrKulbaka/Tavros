@@ -87,20 +87,27 @@ namespace tavros::ui
         m_on_activate = std::move(handler);
     }
 
-    void tree_view::resolve(ui_context& ctx)
+    math::vec2 tree_view::measure(math::vec2 available_border_box_size) noexcept
+    {
+        TAV_UNUSED(available_border_box_size);
+
+        // The size does not depend on the content, the content is scrolled
+        return resolve_desired_size(m_default_size);
+    }
+
+    void tree_view::update(float dt)
+    {
+        view::update(dt);
+        m_since_click += dt;
+    }
+
+    void tree_view::draw(ui_context& ctx)
     {
         if (m_style_revision != ctx.style_revision()) {
             const auto& s = ctx.style();
 
-            auto* rm = &*ctx.render_system().resource_manager();
-            auto  fnt = s.font_family.empty() ? rm->default_font() : rm->load_font(s.font_family);
-            if (fnt.is_failed()) {
-                rm->release_font(fnt);
-                fnt = rm->default_font();
-            }
-
             const float font_px = ctx.pt_to_px(m_font_size);
-            m_text.set_font(fnt);
+            m_text.set_font(ctx.load_font(s.font_family));
             m_text.set_font_size(font_px);
             m_text.set_line_wrap_width(-1.0f);
 
@@ -123,25 +130,7 @@ namespace tavros::ui
 
         ensure_rows();
 
-        view::resolve(ctx);
-    }
 
-    math::vec2 tree_view::measure(math::vec2 available_border_box_size) noexcept
-    {
-        TAV_UNUSED(available_border_box_size);
-
-        // The size does not depend on the content, the content is scrolled
-        return resolve_desired_size(m_default_size);
-    }
-
-    void tree_view::update(float dt)
-    {
-        view::update(dt);
-        m_since_click += dt;
-    }
-
-    void tree_view::draw(ui_context& ctx)
-    {
         if (!is_visible()) {
             return;
         }

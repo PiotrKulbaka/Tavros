@@ -2,11 +2,10 @@
 
 #include <tavros/core/memory/dynamic_buffer.hpp>
 #include <tavros/core/memory/memory.hpp>
-#include <tavros/renderer/text/font/font.hpp>
-#include <tavros/renderer/text/font/font_desc.hpp>
-#include <tavros/renderer/text/font/font_atlas.hpp>
+#include <tavros/assets/font/font.hpp>
+#include <tavros/assets/font/font_atlas.hpp>
 
-namespace tavros::renderer
+namespace tavros::assets
 {
 
     /**
@@ -33,11 +32,10 @@ namespace tavros::renderer
          * This method also constructs a special fallback null glyph (index 0),
          * which is always available for rendering.
          *
-         * @param atlas             Font atlas
          * @param font_data         Raw font file stored in a dynamic buffer.
          * @param codepoint_ranges  List of Unicode ranges to load glyphs from.
          */
-        truetype_font(font_atlas* atlas, core::dynamic_buffer<uint8> font_data, core::buffer_view<const font_desc::codepoint_range> codepoint_ranges);
+        truetype_font(core::dynamic_buffer<uint8> font_data);
 
         /**
          * @brief Destroys the font object.
@@ -54,11 +52,10 @@ namespace tavros::renderer
     private:
         core::dynamic_buffer<uint8> m_font_data;
         float                       m_scale;
-        font_atlas*                 m_atlas = nullptr;
 
         // Internal implementation details (stb_truetype state).
         struct impl;
         core::unique_ptr<impl> m_impl;
     };
 
-} // namespace tavros::renderer
+} // namespace tavros::assets

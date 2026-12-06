@@ -2,13 +2,11 @@
 
 #include <tavros/core/nonconstructable.hpp>
 #include <tavros/core/archetype.hpp>
-#include <tavros/core/utf8.hpp>
+#include <tavros/core/utf.hpp>
 #include <tavros/core/debug/unreachable.hpp>
 #include <tavros/renderer/components/all.hpp>
 #include <tavros/renderer/text/glyph_data.hpp>
 #include <tavros/renderer/text/text_line_breaker.hpp>
-
-#include <cwctype>
 
 namespace tavros::renderer
 {

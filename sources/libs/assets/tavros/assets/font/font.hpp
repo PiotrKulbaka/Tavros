@@ -1,17 +1,12 @@
 #pragma once
 
-#include <tavros/core/types.hpp>
-#include <tavros/core/resource/resource_registry.hpp>
-#include <tavros/core/math/ivec2.hpp>
-#include <tavros/core/math/vec4.hpp>
+#include <tavros/core/math.hpp>
 #include <tavros/core/string_view.hpp>
 #include <tavros/core/string.hpp>
 #include <tavros/core/memory/buffer.hpp>
 #include <tavros/core/containers/vector.hpp>
 
-#include <tavros/renderer/components/atlas_rect.hpp>
-
-namespace tavros::renderer
+namespace tavros::assets
 {
 
     class font_atlas;
@@ -55,9 +50,6 @@ namespace tavros::renderer
             /// Unicode codepoint
             char32 codepoint = 0;
 
-            /// Atlas entry describing UV placement.
-            atlas_rect_t entry;
-
             /// Layout and rendering metrics.
             glyph_metrics metrics;
         };
@@ -81,9 +73,6 @@ namespace tavros::renderer
 
             /// Additional space between lines. Usually positive.
             float line_gap_y = 0.0f;
-
-            /// Additional padding in pixels used when generating SDF bitmaps.
-            float sdf_padding_pix = 0.0f;
         };
 
     public:
@@ -121,22 +110,17 @@ namespace tavros::renderer
         const font_metrics& get_font_metrics() const noexcept;
 
         /**
+         * @brief Returns the number of glyphs.
+         */
+        const glyph_index glyph_count() const noexcept;
+
+        /**
          * @brief Returns glyph data for the given glyph index.
          *
          * @param idx Index of the glyph in the internal list.
          */
         const glyph_info& get_glyph_info(glyph_index idx) const noexcept;
 
-        /**
-         * @brief Returns kerning adjustment between two glyphs.
-         *
-         * @param left_codepoint  left glyph codepoint.
-         * @param right_codepoint right glyph codepoint.
-         * @return Horizontal kerning offset.
-         */
-        float get_kerning(char32 left_codepoint, char32 right_codepoint) const noexcept;
-
-    protected:
         /**
          * @brief Computes the pixel size of a glyph's bitmap.
          *
@@ -145,9 +129,6 @@ namespace tavros::renderer
          * @param glyph_sdf_pad_pix Additional SDF padding, in pixels.
          * @return Required size of the glyph bitmap.
          */
-        virtual math::isize2 glyph_bitmap_size_internal(glyph_index idx, float glyph_scale_pix, float glyph_sdf_pad_pix) const noexcept = 0;
-
-        /** @copydoc glyph_bitmap_size_internal(glyph_index, float, float) */
         math::isize2 glyph_bitmap_size(glyph_index idx, float glyph_scale_pix, float glyph_sdf_pad_pix) const noexcept;
 
         /**
@@ -159,25 +140,30 @@ namespace tavros::renderer
          * @param pixels           Destination pixel buffer.
          * @param pixels_stride    Row stride of the destination buffer.
          */
-        virtual void bake_glyph_bitmap_internal(glyph_index idx, float glyph_scale_pix, float glyph_sdf_pad_pix, core::buffer_view<uint8> pixels, uint32 pixels_stride) const noexcept = 0;
-
-        /** @copydoc bake_glyph_bitmap_internal(glyph_index, float, float, core::buffer_view<uint8>, uint32) */
         void bake_glyph_bitmap(glyph_index idx, float glyph_scale_pix, float glyph_sdf_pad_pix, core::buffer_view<uint8> pixels, uint32 pixels_stride) const noexcept;
 
         /**
-         * @brief Internal method for retrieving kerning between two codepoints.
+         * @brief Returns kerning adjustment between two glyphs.
          *
-         * Backend implementations must override this to provide kerning information.
+         * @param left_codepoint  left glyph codepoint.
+         * @param right_codepoint right glyph codepoint.
+         * @return Horizontal kerning offset.
          */
+        float get_kerning(char32 left_codepoint, char32 right_codepoint) const noexcept;
+
+    protected:
+        /// @copydoc glyph_bitmap_size(glyph_index, float, float)
+        virtual math::isize2 glyph_bitmap_size_internal(glyph_index idx, float glyph_scale_pix, float glyph_sdf_pad_pix) const noexcept = 0;
+
+        /// @copydoc bake_glyph_bitmap(glyph_index, float, float, core::buffer_view<uint8>, uint32)
+        virtual void bake_glyph_bitmap_internal(glyph_index idx, float glyph_scale_pix, float glyph_sdf_pad_pix, core::buffer_view<uint8> pixels, uint32 pixels_stride) const noexcept = 0;
+
+        /// @copydoc get_kerning(char32, char32)
         virtual float get_kerning_internal(char32 cp1, char32 cp2) const noexcept = 0;
 
     protected:
-        friend font_atlas;
-
         font_metrics             m_font_metrics;
-        core::vector<glyph_info> m_glyphs; /// Sorted by glyph_info::codepoint
+        core::vector<glyph_info> m_glyphs; ///< Sorted by glyph_info::codepoint
     };
 
-    using font_ref = core::resource_ref<font>;
-
-} // namespace tavros::renderer
+} // namespace tavros::assets

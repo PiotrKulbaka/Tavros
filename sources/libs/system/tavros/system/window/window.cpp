@@ -217,8 +217,11 @@ namespace tavros::system
     {
     }
 
-
     void window::on_mouse_wheel(mouse_event_args&)
+    {
+    }
+
+    void window::on_mouse_capture_lost(mouse_capture_lost_event_args& e)
     {
     }
 

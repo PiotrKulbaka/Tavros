@@ -59,26 +59,6 @@ namespace tavros::ui
         return m_is_word_wrap_enabled;
     }
 
-    void label_view::resolve(ui_context& ctx)
-    {
-        if (m_dirty_font) {
-            auto fnt = ctx.render_system().resource_manager()->load_font(m_font_family);
-            if (fnt.is_failed()) {
-                ctx.render_system().resource_manager()->release_font(fnt);
-                fnt = ctx.render_system().resource_manager()->default_font();
-            }
-            m_text.set_font(fnt);
-            m_text.set_font_size(ctx.pt_to_px(m_font_size));
-            m_dirty_font = false;
-        }
-
-        if (m_dirty_text) {
-            m_text.clear();
-            m_text.append_text(m_str);
-            m_dirty_text = false;
-        }
-    }
-
     math::vec2 label_view::measure(math::vec2 available_border_box_size) noexcept
     {
         // content box size (auto/fixed by axes, border + padding already subtracted)
@@ -103,6 +83,18 @@ namespace tavros::ui
 
     void label_view::draw(ui_context& ctx)
     {
+        if (m_dirty_font) {
+            m_text.set_font(ctx.load_font(m_font_family));
+            m_text.set_font_size(ctx.pt_to_px(m_font_size));
+            m_dirty_font = false;
+        }
+
+        if (m_dirty_text) {
+            m_text.clear();
+            m_text.append_text(m_str);
+            m_dirty_text = false;
+        }
+
         view::draw(ctx);
 
         auto& r = ctx.ui_renderer();

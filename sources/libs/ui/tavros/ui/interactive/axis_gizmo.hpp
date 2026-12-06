@@ -40,7 +40,6 @@ namespace tavros::ui
         /// Receives mouse delta in pixels while the gizmo is dragged
         void set_on_orbit(orbit_handler handler);
 
-        void       resolve(ui_context& ctx) override;
         math::vec2 measure(math::vec2 available_border_box_size) noexcept override;
         void       draw(ui_context& ctx) override;
         bool       hit_test(math::vec2 pos) const noexcept override;

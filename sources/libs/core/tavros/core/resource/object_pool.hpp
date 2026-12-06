@@ -3,7 +3,6 @@
 #include <tavros/core/debug/assert.hpp>
 #include <tavros/core/debug/verify.hpp>
 #include <tavros/core/math/bitops.hpp>
-#include <tavros/core/memory/raw_ptr.hpp>
 #include <tavros/core/containers/vector.hpp>
 #include <tavros/core/ids/handle_allocator.hpp>
 #include <tavros/core/ids/bitmap_index_allocator.hpp>
