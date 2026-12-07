@@ -7,6 +7,7 @@ Tasks live in the repository, in the `tasks/` folder. They are managed through `
 ```
 tasks/
 |-- README.md       this file
+|-- history.txt     history of all tasks (created by the tool)
 |-- backlog/        new tasks waiting to be done
 |-- in_progress/    tasks being worked on
 |-- done/           completed, cancelled and obsolete tasks

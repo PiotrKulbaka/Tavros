@@ -51,7 +51,7 @@ def get_doc():
             task restart <id>            done -> in_progress
             task list [<filter>]         Show tasks, without a filter: backlog and in_progress
             task open <id>               Open the task file in the default program
-            task <id>                    Show the full status of the task
+            task <id>                    Show the full status of the task and its history
 
         Task types:
             feature, fix, refactor, research

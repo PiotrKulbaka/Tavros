@@ -4,6 +4,7 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 from .utils import get_platform_name
+from . import task_history
 from .log import (log_print, CL_RESET, CL_BRIGHT, CL_COMMAND, CL_ERROR,
                   CL_YELLOW, CL_GREEN, CL_BLUE, CL_MAGENTA, CL_GRAY)
 
@@ -57,6 +58,44 @@ class Task:
 
 def _colored(color: str, text: str) -> str:
     return f'{color}{text}{CL_RESET}'
+
+
+# How the events of the history are shown
+_EVENT_PAST = {'create': 'created', 'start': 'started', 'done': 'done',
+               'cancel': 'cancelled', 'restart': 'restarted'}
+_EVENT_WIDTH = max(len(name) for name in _EVENT_PAST.values())
+
+
+def _warn(text: str) -> None:
+    log_print(f'{_colored(CL_YELLOW, "warning:")} {text}')
+
+
+def _record(root: Path, task_id: str, event: str, from_status: str, to_status: str) -> None:
+    """Writes the event to the history. A failure is only a warning: the task is already changed."""
+    try:
+        task_history.append(root, task_id, event, from_status, to_status)
+    except (OSError, ValueError) as e:
+        _warn(f'cannot write history: {e}')
+
+
+def _format_history(root: Path, task_id: str) -> list[str]:
+    events, warnings = task_history.read(root, task_id)
+    label = _colored(COLOR_LABEL, 'history:')
+    if not events:
+        lines = [f'{label} (none)']
+    else:
+        lines = [label]
+        for ev in events:
+            past = _EVENT_PAST[ev.event]
+            line = f'  {_colored(COLOR_LABEL, ev.date)}  '
+            if ev.event == 'create':
+                line += _colored(COLOR_STATUS[ev.to_status], past)
+            else:
+                line += _colored(COLOR_STATUS[ev.to_status], past.ljust(_EVENT_WIDTH))
+                line += '  ' + _colored(COLOR_LABEL, f'{ev.from_status} -> {ev.to_status}')
+            lines.append(line)
+    lines += [f'{_colored(CL_YELLOW, "warning:")} {w}' for w in warnings]
+    return lines
 
 
 def _format_id(number: int) -> str:
@@ -181,6 +220,8 @@ A short description of the task and its goal.
 
 Thoughts, comments, technical notes, ideas.
 """)
+
+    _record(root, path.stem, 'create', task_history.NO_STATUS, 'backlog')
     return path
 
 
@@ -202,6 +243,7 @@ def move_task(root: Path, command: str, task_id: str) -> str:
         raise TaskError(f'{_display_path(target)} already exists')
 
     task.path.rename(target)
+    _record(root, task.id, command, task.status, to_status)
 
     result = (f'{_colored(COLOR_ID, task.id)}: {_colored(COLOR_STATUS[task.status], task.status)}'
               f' -> {_colored(COLOR_STATUS[to_status], to_status)}')
@@ -242,9 +284,10 @@ def list_tasks(root: Path, list_filter: str | None) -> str:
 def show_task(root: Path, task_id: str) -> str:
     task = _find(root, task_id)
     content = task.path.read_text(encoding='utf-8').rstrip('\n')
-    return (f'{_colored(COLOR_LABEL, "status:")} {_colored(COLOR_STATUS[task.status], task.status)}\n'
-            f'{_colored(COLOR_LABEL, "file:")}   {_colored(COLOR_ID, _display_path(task.path))}\n\n'
-            f'{content}')
+    header = [f'{_colored(COLOR_LABEL, "status:")} {_colored(COLOR_STATUS[task.status], task.status)}',
+              f'{_colored(COLOR_LABEL, "file:")}   {_colored(COLOR_ID, _display_path(task.path))}',
+              *_format_history(root, task.id)]
+    return '\n'.join(header) + f'\n\n{content}'
 
 
 def run_task_command(cfg, args) -> int:
