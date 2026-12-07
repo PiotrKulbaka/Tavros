@@ -9,6 +9,7 @@ from .help import get_doc
 from .log import log_print, CL_FATAL, CL_INFO
 from .variable_resolver import VariableResolver
 from .builtin_variables import get_builtin_variables
+from .tasks import run_task_command
 
 def main(root_dir) -> int:
     start = time.perf_counter()
@@ -102,7 +103,12 @@ def main(root_dir) -> int:
                 log_print(f'{CL_FATAL}Unknown target specified for build command.')
                 log_print(doc)
                 return 1
-            
+
+        elif args['task']:
+            ret = run_task_command(cfg, args)
+
+            if ret != 0:
+                return ret
         else:
             log_print(f'{CL_FATAL}Unknown command.')
             log_print(doc)

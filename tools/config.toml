@@ -16,6 +16,7 @@ lib_system = "${path.libs}/system"
 lib_assets = "${path.libs}/assets"
 lib_ui = "${path.libs}/ui"
 lib_tef = "${path.libs}/tef"
+tasks = "${builtin_root}/tasks"
 
 
 [command.autoformat]
@@ -72,18 +73,15 @@ generator = ""
 architecture = "x64" # Win32 or ARM64
 min_version = "3.20"
 
-[command.cmake_gen.ninja]
-generator = "Ninja"
-architecture = ""
-min_version = "3.20"
-
 [command.cmake_gen.makefiles]
 generator = "Unix Makefiles"
 architecture = ""
 min_version = "3.20"
 
-
 [command.build.sandbox]
 target_name = "sandbox"
 default_config = "debug"
 configs = ["debug", "release"]
+
+[command.tool]
+

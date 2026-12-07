@@ -43,7 +43,7 @@ def main() -> int:
                 'pynacl',
             ])
 
-        return subprocess.run([str(pyenv_bin / 'python'), __file__, ] + sys.argv[1:])
+        return subprocess.run([str(pyenv_bin / 'python'), __file__, ] + sys.argv[1:]).returncode
 
 if __name__ == "__main__":
     REQUIRED_PYTHEN_VERSION = (3, 9)
