@@ -1,477 +1,358 @@
 #include <tavros/ui/interactive/text_input.hpp>
 
-#include <tavros/ui/visual/text_draw.hpp>
+#include <tavros/core/utf.hpp>
+#include <tavros/system/clipboard.hpp>
 
 namespace tavros::ui
 {
 
     namespace
     {
-        constexpr float k_blink_half_period = 0.53f; // s
-        constexpr float k_multi_click_time = 0.4f;   // s
+        constexpr float k_blink_period = 1.0f; // seconds, the caret is visible during the first half
 
-        system::text_clipboard& clipboard() noexcept
-        {
-            static system::text_clipboard instance;
-            return instance;
-        }
-
-        char32_t event_char(const key_press_event_args& e) noexcept
-        {
-            return static_cast<char32_t>(e.key_char);
-        }
-
-        base_style input_box_style() noexcept
-        {
-            return {
-                .background = {.normal = 0xFF1D1B1A, .hovered = 0xFF211F1E, .pressed = 0xFF1D1B1A, .disabled = 0xFF2A2726},
-                .border = {.normal = 0xFF625752, .hovered = 0xFF796C66, .pressed = 0xFF625752, .disabled = 0xFF443E3B},
-                .outer_shadow = {.normal = 0x00000000, .hovered = 0x00000000, .pressed = 0x00000000, .disabled = 0x00000000},
-                .inner_shadow = {.normal = 0x40000000, .hovered = 0x40000000, .pressed = 0x40000000, .disabled = 0x00000000},
-                .inner_shadow_radius = 2.0f,
-                .inner_shadow_bias = 1.0f,
-                .outer_shadow_radius = 0.0f,
-                .outer_shadow_bias = 0.0f
-            };
-        }
-
-        void draw_box(renderer::ui_renderer& r, geometry::aabb2 box, float border, float radius, const base_style& s, widget_state st, math::color32 border_color)
-        {
-            const auto inner = geometry::aabb2(box.min.x + border, box.min.y + border, box.max.x - border, box.max.y - border);
-            const auto outer_radius = radius4(radius);
-            const auto inner_radius = radius4(std::max(radius - border, 0.0f));
-
-            r.rect(box, outer_radius)
-                .fill_color(s.background.get(st))
-                .draw();
-
-            if (s.inner_shadow_radius > 0.0f) {
-                r.rect(inner, inner_radius)
-                    .cut_rect(inner, inner_radius)
-                    .cut_shadow(s.inner_shadow_bias, s.inner_shadow_radius)
-                    .fill_color(s.inner_shadow.get(st))
-                    .draw();
-            }
-
-            r.rect(box, outer_radius)
-                .cut_rect(inner, inner_radius)
-                .fill_color(border_color)
-                .draw();
-        }
+        system::text_clipboard s_cb; // TODO: remove it
     } // namespace
 
-    text_input_view::text_input_view(core::string_view name)
-        : view(name)
-        , m_box_style(input_box_style())
+    text_input::text_input(core::string_view name)
+        : panel(name)
+        , m_line(name)
+        , m_placeholder("Placeholder")
     {
-        set_focusable(true);
-        set_clickable(true);
-        set_padding(thickness4(8.0f, 4.0f, 8.0f, 4.0f));
+        m_background_style = k_text_input_default_background_colors;
+        m_border_style = k_text_input_default_border_colors;
+        m_text_style = k_text_input_default_text_colors;
+
+        m_line.set_text(""); // label(name) starts with the name as its text
+        m_line.set_selection_color(k_text_input_default_selection_style.color);
+        m_line.set_horizontal_alignment(h_alignment::left);
+        m_line.set_vertical_alignment(v_alignment::top);
+        m_line.set_font_size(k_text_input_default_font_size);
+        m_placeholder.set_font_size(k_text_input_default_font_size);
+        m_placeholder.set_font_color(k_text_input_default_placeholder_color);
+
+        set_border_radius(k_text_input_default_border_radius);
+        set_border(k_text_input_default_border_thickness);
+        set_padding(k_text_input_default_padding);
+        add_child(&m_line);
+        add_child(&m_placeholder);
+
+        if (!s_cb.read) {
+            s_cb = system::make_clipboard();
+        }
     }
 
-    void text_input_view::set_clipboard(system::text_clipboard value)
+    bool text_input::is_char_allowed(char32) const noexcept
     {
-        clipboard() = std::move(value);
+        return true;
     }
 
-    void text_input_view::set_text(std::string_view str)
+    core::string text_input::filtered(core::string_view utf8) const
     {
-        m_edit.set_text(str);
-        sync_text();
+        core::string out;
+        const char*  it = utf8.data();
+        const char*  end = it + utf8.size();
+
+        while (it < end) {
+            char32 cp = core::extract_utf8_codepoint(it, end, &it);
+
+            if (cp == U'\r') {
+                if (it < end && *it == '\n') {
+                    continue; // CRLF: the LF comes next
+                }
+                cp = U'\n';
+            }
+            if (!core::is_unicode_valid(cp) || !is_char_allowed(cp)) {
+                continue;
+            }
+            if (cp != U'\n' && cp != U'\t' && core::is_unicode_control(cp)) {
+                continue;
+            }
+
+            char        buffer[4];
+            const char* e = core::encode_utf8_codepoint(cp, buffer);
+            out.append(buffer, static_cast<size_t>(e - buffer));
+        }
+        return out;
     }
 
-    core::string_view text_input_view::text() const noexcept
+    void text_input::set_text(core::string_view utf8)
     {
-        return m_utf8;
+        const auto f = filtered(utf8);
+        if (f == m_line.text()) {
+            return;
+        }
+        m_line.set_text(f);
+        commit(true);
     }
 
-    void text_input_view::set_placeholder(std::string_view str)
+    core::string_view text_input::text() const noexcept
     {
-        m_placeholder = str;
-        m_dirty_text = true;
+        return m_line.text();
     }
 
-    void text_input_view::set_max_length(size_t length) noexcept
+    void text_input::set_placeholder(core::string_view utf8)
     {
-        m_edit.set_max_length(length);
+        m_placeholder.set_text(utf8);
     }
 
-    void text_input_view::set_font_size(float size) noexcept
+    core::string_view text_input::placeholder() const noexcept
     {
-        m_font_size = size;
-        m_style_revision = 0;
+        return m_placeholder.text();
     }
 
-    void text_input_view::set_colors(const text_input_colors& colors) noexcept
+    ui::label& text_input::placeholder_label() noexcept
     {
-        m_colors = colors;
+        return m_placeholder;
     }
 
-    void text_input_view::set_box_style(const base_style& style) noexcept
+    const ui::label& text_input::placeholder_label() const noexcept
     {
-        m_box_style = style;
+        return m_placeholder;
     }
 
-    void text_input_view::set_on_change(text_handler handler)
+    void text_input::set_max_length(size_t length)
     {
-        m_on_change = std::move(handler);
+        m_line.set_max_length(length);
     }
 
-    void text_input_view::set_on_submit(text_handler handler)
+    size_t text_input::length() const noexcept
+    {
+        return m_line.length();
+    }
+
+    void text_input::set_rows(size_t rows)
+    {
+        m_line.set_rows(rows);
+    }
+
+    void text_input::set_columns(size_t columns)
+    {
+        m_line.set_columns(columns);
+    }
+
+    void text_input::set_on_changed(text_handler handler)
+    {
+        m_on_changed = std::move(handler);
+    }
+
+    void text_input::set_on_submit(text_handler handler)
     {
         m_on_submit = std::move(handler);
     }
 
-    math::vec2 text_input_view::measure(math::vec2 available_border_box_size) noexcept
+    void text_input::commit(bool changed)
     {
-        TAV_UNUSED(available_border_box_size);
-
-        return resolve_desired_size(math::vec2(m_default_width, m_line_height));
-    }
-
-    void text_input_view::update(float dt)
-    {
-        view::update(dt);
-
-        m_blink_time += dt;
-        m_since_click += dt;
-    }
-
-    void text_input_view::draw(ui_context& ctx)
-    {
-        if (m_style_revision != ctx.style_revision()) {
-            const auto& s = ctx.style();
-
-            const float font_px = ctx.pt_to_px(m_font_size);
-            for (auto* t : {&m_text, &m_probe, &m_hint}) {
-                t->set_font(ctx.load_font(s.font_family));
-                t->set_font_size(font_px);
-                t->set_line_wrap_width(-1.0f);
-            }
-
-            m_line_height = std::ceil(font_px * 1.25f);
-            m_default_width = ctx.pt_to_px(150.0f);
-            m_caret_width = std::max(1.0f, std::floor(ctx.pt_to_px(0.75f)));
-            m_click_distance = ctx.pt_to_px(3.0f);
-
-            m_style_revision = ctx.style_revision();
-            m_dirty_text = true;
+        m_blink = 0.0f;
+        if (changed && m_on_changed) {
+            m_on_changed(*this);
         }
+    }
 
-        update_layout();
-
-
-        if (!is_visible()) {
+    void text_input::select_words_to_mouse()
+    {
+        const ssize_t glyph = m_line.glyph_index_at(m_mouse);
+        if (glyph < 0) {
             return;
         }
 
-        view::draw(ctx);
+        // The word under the mouse, united with the initial one
+        m_line.select_word_at_pos(static_cast<size_t>(glyph));
+        const size_t begin = m_line.selection_begin_pos();
+        const size_t end = m_line.selection_end_pos();
 
-        update_layout(); // the text could change after resolve
-        update_scroll();
+        const bool backward = begin < m_word_begin;
+        m_line.set_caret_pos(backward ? m_word_end : m_word_begin);
+        m_line.set_caret_pos(backward ? begin : end, true);
+    }
 
-        const auto& s = ctx.style();
-        const bool  focused = has_focus() && is_enabled();
-        const auto  st = make_widget_state(is_enabled(), false, m_is_entered);
-        auto&       r = ctx.ui_renderer();
+    void text_input::draw(ui_context& ctx, core::flags<visual_state> state)
+    {
+        const bool focused = m_has_focus && !state.has_flag(visual_state::disabled);
 
-        draw_box(r, border_box(), s.border_width, s.radius, m_box_style, st, focused ? m_colors.focus_border : m_box_style.border.get(st));
+        set_background_color(m_background_style.get(state));
+        set_border_color(focused ? k_text_input_default_focused_border_color : m_border_style.get(state));
+        m_line.set_font_color(m_text_style.get(state));
+        m_placeholder.set_visible(m_line.length() == 0);
 
-        const auto cb = content_box();
-        const auto cb_size = cb.size();
-        const auto line_size = m_line_layout.size();
-        const auto origin = math::vec2(
-            std::floor(cb.min.x - m_scroll),
-            std::floor(cb.min.y + (cb_size.y - line_size.y) * 0.5f - m_line_layout.min.y)
-        );
-        const float top = std::floor(cb.min.y + (cb_size.y - m_line_height) * 0.5f);
-        const float bottom = top + m_line_height;
-
-        r.push_scissor_rect(cb);
-
-        // Selection goes under the text
-        if (m_edit.has_selection()) {
-            const auto selection = geometry::aabb2(
-                origin.x + caret_x(m_edit.selection_begin()), top,
-                origin.x + caret_x(m_edit.selection_end()), bottom
-            );
-
-            r.rect(selection)
-                .fill_color(focused ? m_colors.selection : m_colors.selection_inactive)
-                .draw();
+        if (m_is_selecting) {
+            if (m_by_word) {
+                select_words_to_mouse();
+            } else {
+                m_line.set_caret_pos(m_line.caret_pos_at(m_mouse), true);
+            }
         }
 
-        if (m_utf8.empty()) {
-            draw_text(ctx, m_hint, origin, m_colors.placeholder);
-        } else {
-            draw_text(ctx, m_text, origin, is_enabled() ? m_colors.text : m_colors.text_disabled);
+        m_line.scroll_to_pos(m_line.caret_pos());
+
+        panel::draw(ctx, state);
+
+        if (!focused) {
+            return;
         }
 
-        if (focused && std::fmod(m_blink_time, k_blink_half_period * 2.0f) < k_blink_half_period) {
-            const float x = std::floor(origin.x + caret_x(m_edit.caret()));
-
-            r.rect(geometry::aabb2(x, top, x + m_caret_width, bottom))
-                .fill_color(m_colors.caret)
-                .draw();
+        m_blink = std::fmod(m_blink + ctx.delta_time(), k_blink_period);
+        if (m_blink >= k_blink_period * 0.6f) {
+            return;
         }
 
+        // One pixel wide, snapped to the pixel grid to stay sharp
+        const auto  box = m_line.caret_box();
+        const float x = std::round(box.min.x);
+        const aabb2 caret({x - 1.0f, std::round(box.min.y)}, {x + 1.0f, std::round(box.max.y)});
+
+        auto& r = ctx.ui_renderer();
+        r.push_scissor_rect(border_box());
+        r.rect(caret, radius4(0.0f)).fill_color(k_text_input_default_caret_color).draw();
         r.pop_scissor_rect();
     }
 
-    void text_input_view::on_mouse_down(const mouse_down_event_args& e)
+    bool text_input::supports(widget_capability capability) const noexcept
     {
-        if (!is_enabled() || e.button != mouse_button::primary) {
-            return;
+        return capability == widget_capability::pointer || capability == widget_capability::focus;
+    }
+
+    void text_input::on_focus_gained()
+    {
+        m_has_focus = true;
+        m_blink = 0.0f;
+    }
+
+    void text_input::on_focus_lost()
+    {
+        m_has_focus = false;
+        m_is_selecting = false;
+    }
+
+    bool text_input::on_mouse_down(const mouse_down_event_args& e)
+    {
+        if (e.button != mouse_button::primary) {
+            return false;
         }
 
-        const auto pos = e.pos;
-        const bool repeated = m_since_click < k_multi_click_time
-                           && math::squared_length(pos - m_click_pos) <= m_click_distance * m_click_distance;
+        m_mouse = e.pos;
+        m_blink = 0.0f;
 
-        m_click_count = repeated ? m_click_count % 3 + 1 : 1;
-        m_click_pos = pos;
-        m_since_click = 0.0f;
-        m_blink_time = 0.0f;
-        m_is_clicked = true;
-
-        update_layout();
-        const float x = to_text_x(pos.x);
-
-        if (m_click_count == 1) {
-            m_edit.set_caret(nearest_caret(x), m_shift[0] || m_shift[1]);
-        } else if (m_click_count == 2) {
-            m_edit.select_word_at(char_at(x));
+        if (e.click_count == 2) {
+            if (const ssize_t glyph = m_line.glyph_index_at(m_mouse); glyph >= 0) {
+                m_line.select_word_at_pos(static_cast<size_t>(glyph));
+                m_word_begin = m_line.selection_begin_pos();
+                m_word_end = m_line.selection_end_pos();
+            }
+        } else if (e.click_count > 2) {
+            m_line.select_all();
         } else {
-            m_edit.select_all();
+            m_line.set_caret_pos(m_line.caret_pos_at(m_mouse), e.modifiers.shift);
         }
+
+        m_by_word = e.click_count == 2;
+        m_is_selecting = e.click_count < 3; // a triple click selects everything, no drag
+        return true;
     }
 
-    void text_input_view::on_mouse_move(const mouse_move_event_args& e)
+    bool text_input::on_mouse_move(const mouse_move_event_args& e)
     {
-        // Drag selection. Adapt the position field if needed
-        if (m_is_clicked && m_click_count == 1 && is_enabled()) {
-            update_layout();
-            m_edit.set_caret(nearest_caret(to_text_x(e.pos.x)), true);
-            m_blink_time = 0.0f;
-        }
+        m_mouse = e.pos;
+        return m_is_selecting;
     }
 
-    void text_input_view::on_mouse_up(const mouse_up_event_args& e)
+    bool text_input::on_mouse_up(const mouse_up_event_args& e)
     {
-        if (e.button == mouse_button::primary) {
-            m_is_clicked = false;
+        if (e.button != mouse_button::primary) {
+            return false;
         }
+        m_is_selecting = false;
+        return true;
     }
 
-    void text_input_view::on_key_down(const keyboard_key_down_event_args& e)
+    void text_input::on_mouse_capture_lost(const mouse_capture_lost_event_args&)
     {
-        if (e.key == keyboard_key::k_lshift) {
-            m_shift[0] = true;
-        } else if (e.key == keyboard_key::k_rshift) {
-            m_shift[1] = true;
-        } else if (e.key == keyboard_key::k_lcontrol) {
-            m_ctrl[0] = true;
-        } else if (e.key == keyboard_key::k_rcontrol) {
-            m_ctrl[1] = true;
-        }
+        m_is_selecting = false;
+    }
 
-        if (!is_enabled()) {
-            return;
-        }
+    bool text_input::on_key_down(const keyboard_key_down_event_args& e)
+    {
+        const bool shift = e.modifiers.shift;
+        const bool ctrl = e.modifiers.ctrl && !e.modifiers.alt; // AltGr comes as Ctrl+Alt
 
-        const bool shift = m_shift[0] || m_shift[1];
-        const bool ctrl = m_ctrl[0] || m_ctrl[1];
-        bool       changed = false;
+        m_blink = 0.0f;
 
         switch (e.key) {
         case keyboard_key::k_left:
-            m_edit.move_left(shift, ctrl);
-            break;
+            m_line.move_caret_left(shift, ctrl);
+            return true;
         case keyboard_key::k_right:
-            m_edit.move_right(shift, ctrl);
-            break;
+            m_line.move_caret_right(shift, ctrl);
+            return true;
+        case keyboard_key::k_up:
+            m_line.move_caret_up(shift);
+            return true;
+        case keyboard_key::k_down:
+            m_line.move_caret_down(shift);
+            return true;
         case keyboard_key::k_home:
-            m_edit.move_home(shift);
-            break;
+            m_line.move_caret_home(shift, ctrl);
+            return true;
         case keyboard_key::k_end:
-            m_edit.move_end(shift);
-            break;
+            m_line.move_caret_end(shift, ctrl);
+            return true;
         case keyboard_key::k_backspace:
-            changed = m_edit.erase_backward(ctrl);
-            break;
+            commit(m_line.erase_backward(ctrl));
+            return true;
         case keyboard_key::k_delete:
-            changed = m_edit.erase_forward(ctrl);
-            break;
-        case keyboard_key::k_A:
-            if (ctrl) {
-                m_edit.select_all();
-            }
-            break;
-        case keyboard_key::k_C:
-            if (ctrl) {
-                copy_selection();
-            }
-            break;
-        case keyboard_key::k_X:
-            if (ctrl && m_edit.has_selection() && clipboard().write) {
-                copy_selection();
-                changed = m_edit.erase_backward(false);
-            }
-            break;
-        case keyboard_key::k_V:
-            if (ctrl && clipboard().read) {
-                changed = m_edit.insert(clipboard().read());
-            }
-            break;
+            commit(m_line.erase_forward(ctrl));
+            return true;
         case keyboard_key::k_enter:
-            notify(m_on_submit); // must be last
-            return;
-        default:
-            return;
-        }
-
-        m_blink_time = 0.0f;
-
-        if (changed) {
-            sync_text();
-            notify(m_on_change); // must be last
-        }
-    }
-
-    void text_input_view::on_key_up(const keyboard_key_up_event_args& e)
-    {
-        if (e.key == keyboard_key::k_lshift) {
-            m_shift[0] = false;
-        } else if (e.key == keyboard_key::k_rshift) {
-            m_shift[1] = false;
-        } else if (e.key == keyboard_key::k_lcontrol) {
-            m_ctrl[0] = false;
-        } else if (e.key == keyboard_key::k_rcontrol) {
-            m_ctrl[1] = false;
-        }
-    }
-
-    void text_input_view::on_key_press(const key_press_event_args& e)
-    {
-        if (is_enabled() && m_edit.insert_char(event_char(e))) {
-            m_blink_time = 0.0f;
-            sync_text();
-            notify(m_on_change); // must be last
-        }
-    }
-
-    void text_input_view::on_focus_gained()
-    {
-        view::on_focus_gained();
-        m_blink_time = 0.0f;
-    }
-
-    void text_input_view::on_focus_lost()
-    {
-        view::on_focus_lost();
-
-        // Key up events will go to another view
-        m_shift[0] = m_shift[1] = false;
-        m_ctrl[0] = m_ctrl[1] = false;
-        m_is_clicked = false;
-    }
-
-    void text_input_view::sync_text()
-    {
-        m_utf8 = m_edit.text();
-        m_dirty_text = true;
-    }
-
-    void text_input_view::update_layout()
-    {
-        if (!m_dirty_text || m_style_revision == 0) {
-            return; // nothing to do, or the font is not set yet
-        }
-
-        m_text.clear();
-        m_text.append_text(m_utf8);
-        m_text.layout();
-
-        m_hint.clear();
-        m_hint.append_text(m_placeholder);
-        m_hint.layout();
-
-        // The pen position of every glyph is a caret position, the sentinel gives the last one.
-        // It also keeps the line height independent of the content.
-        m_probe.clear();
-        m_probe.append_text(m_utf8);
-        m_probe.append_text("|");
-        m_line_layout = m_probe.layout();
-
-        m_caret_x.clear();
-        m_probe.text().view<const renderer::position2d_c>().each([&](const auto& p) {
-            m_caret_x.push_back(p.value.x);
-        });
-        std::sort(m_caret_x.begin(), m_caret_x.end());
-
-        m_dirty_text = false;
-    }
-
-    void text_input_view::update_scroll() noexcept
-    {
-        const float width = std::max(content_box().size().x - m_caret_width, 0.0f);
-        const float x = caret_x(m_edit.caret());
-        const float max_scroll = std::max(caret_x(m_edit.size()) - width, 0.0f);
-
-        // Keep the caret visible
-        if (x - m_scroll > width) {
-            m_scroll = x - width;
-        } else if (x < m_scroll) {
-            m_scroll = x;
-        }
-
-        m_scroll = std::clamp(m_scroll, 0.0f, max_scroll);
-    }
-
-    void text_input_view::copy_selection() const
-    {
-        if (m_edit.has_selection() && clipboard().write) {
-            clipboard().write(m_edit.selected_text());
-        }
-    }
-
-    void text_input_view::notify(const text_handler& handler)
-    {
-        // Copies: the handler may replace itself, change the text or destroy the view
-        if (auto copy = handler) {
-            const auto value = m_utf8;
-            copy(this, value);
-        }
-    }
-
-    float text_input_view::caret_x(size_t index) const noexcept
-    {
-        return m_caret_x.empty() ? 0.0f : m_caret_x[std::min(index, m_caret_x.size() - 1)];
-    }
-
-    float text_input_view::to_text_x(float screen_x) const noexcept
-    {
-        return screen_x - content_box().min.x + m_scroll;
-    }
-
-    size_t text_input_view::nearest_caret(float text_x) const noexcept
-    {
-        size_t best = 0;
-        for (size_t i = 1; i <= m_edit.size(); ++i) {
-            if (std::abs(caret_x(i) - text_x) < std::abs(caret_x(best) - text_x)) {
-                best = i;
+            if (is_char_allowed(U'\n')) {
+                commit(m_line.insert_char(U'\n'));
+            } else if (m_on_submit) {
+                m_on_submit(*this);
             }
+            return true;
+        case keyboard_key::k_A:
+            if (!ctrl) {
+                return false;
+            }
+            m_line.select_all();
+            return true;
+        case keyboard_key::k_C:
+        case keyboard_key::k_X:
+            if (!ctrl) {
+                return false;
+            }
+            if (m_line.has_selection()) {
+                s_cb.write(m_line.selected_text());
+                if (e.key == keyboard_key::k_X) {
+                    commit(m_line.erase_selection());
+                }
+            }
+            return true;
+        case keyboard_key::k_V:
+            if (!ctrl) {
+                return false;
+            }
+            if (const core::string clip = filtered(s_cb.read()); !clip.empty()) {
+                commit(m_line.insert_text(clip));
+            }
+            return true;
+        default:
+            return false;
         }
-        return best;
     }
 
-    size_t text_input_view::char_at(float text_x) const noexcept
+    bool text_input::on_key_press(const key_press_event_args& e)
     {
-        size_t index = 0;
-        while (index + 1 < m_edit.size() && caret_x(index + 1) <= text_x) {
-            ++index;
+        // Enter, Backspace, Tab and Ctrl+letter come as control characters, they are handled in on_key_down
+        if (e.key_char < 0x20 || e.key_char == 0x7f) {
+            return false;
         }
-        return index;
+
+        const auto c = e.key_char;
+        if (!core::is_unicode_valid(c) || !is_char_allowed(c)) {
+            return false;
+        }
+
+        commit(m_line.insert_char(c));
+        return true;
     }
 
 } // namespace tavros::ui

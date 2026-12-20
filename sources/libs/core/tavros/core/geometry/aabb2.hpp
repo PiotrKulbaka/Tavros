@@ -91,10 +91,16 @@ namespace tavros::geometry
          * @brief Checks if the AABB contains a point.
          * @param point Point to check.
          */
-        bool contains_point(const math::vec2& point) const noexcept
+        constexpr bool contains_point(const math::vec2& point) const noexcept
         {
             return (point.x >= min.x && point.y >= min.y)
                 && (point.x <= max.x && point.y <= max.y);
+        }
+
+        /// @brief Checks if this bounding box overlaps with another box.
+        [[nodiscard]] constexpr bool intersects(const aabb2& other) const noexcept
+        {
+            return min.x < other.max.x && max.x > other.min.x && min.y < other.max.y && max.y > other.min.y;
         }
 
         /**

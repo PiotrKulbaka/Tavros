@@ -762,29 +762,34 @@ tavros::system::keyboard_key tavros::system::map_key(UINT vk)
 
 const char* tavros::system::last_win_error_str()
 {
-    static char str[1024];
+    static char str[1024]{};
 
     if (DWORD e = GetLastError(); e != 0) {
-        auto result = FormatMessage(
+        wchar_t wstr[1024]{};
+
+        const DWORD result = FormatMessageW(
             FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
-            NULL,
+            nullptr,
             e,
-            0, // Lang ID
-            str,
-            sizeof(str),
-            NULL
+            0,
+            wstr,
+            static_cast<DWORD>(std::size(wstr)),
+            nullptr
         );
 
         if (result) {
-            // Trim the end of the line from spaces
-            str[result] = 0;
-            for (int32 i = result - 1; i >= 0; i--) {
-                if (str[i] == ' ' || str[i] == '\n' || str[i] == '\r') {
-                    str[i] = 0;
-                } else {
-                    break;
-                }
+            size_t len = result;
+
+            while (len > 0 && (wstr[len - 1] == L' ' || wstr[len - 1] == L'\n' || wstr[len - 1] == L'\r')) {
+                --len;
             }
+
+            WideCharToMultiByte(
+                CP_UTF8, 0,
+                wstr, static_cast<int>(len),
+                str, sizeof(str) - 1,
+                nullptr, nullptr
+            );
         } else {
             strcpy_s(str, sizeof(str), "<Error generating message>");
         }
@@ -793,7 +798,6 @@ const char* tavros::system::last_win_error_str()
     }
 
     SetLastError(0);
-
     return str;
 }
 
@@ -877,6 +881,6 @@ key_event_args tavros::system::create_char_event_args(WPARAM wParam, LPARAM lPar
         .key = keyboard_key::none,
         .is_prev_pressed = static_cast<bool>(wasKeyDown),
         .repeats = repeatCount,
-        .key_char = static_cast<char>(wParam),
+        .key_char = static_cast<char32>(wParam),
     };
 }

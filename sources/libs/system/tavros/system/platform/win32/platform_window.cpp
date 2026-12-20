@@ -20,45 +20,104 @@
 
 namespace
 {
-    tavros::core::logger  logger("window");
-    constexpr const char* wnd_class_name = "AppClassWindow";
+    tavros::core::logger     logger("window");
+    constexpr const wchar_t* wnd_class_name = L"AppClassWindow";
+    constexpr const char*    wnd_class_name_ascii = "AppClassWindow";
+
+    std::wstring utf8_to_utf16(std::string_view str)
+    {
+        if (str.empty()) {
+            return {};
+        }
+
+        const int size = MultiByteToWideChar(
+            CP_UTF8, 0,
+            str.data(), static_cast<int>(str.size()),
+            nullptr, 0
+        );
+
+        if (size == 0) {
+            return {};
+        }
+
+        std::wstring result(size, L'\0');
+
+        MultiByteToWideChar(
+            CP_UTF8, 0,
+            str.data(), static_cast<int>(str.size()),
+            result.data(), size
+        );
+
+        return result;
+    }
+
+    std::string utf16_to_utf8(std::wstring_view text)
+    {
+        if (text.empty()) {
+            return {};
+        }
+
+        const int size = WideCharToMultiByte(
+            CP_UTF8, WC_ERR_INVALID_CHARS,
+            text.data(), static_cast<int>(text.size()),
+            nullptr, 0, nullptr, nullptr
+        );
+
+        if (size <= 0) {
+            return {};
+        }
+
+        std::string result(size, '\0');
+
+        if (WideCharToMultiByte(
+                CP_UTF8, WC_ERR_INVALID_CHARS,
+                text.data(), static_cast<int>(text.size()),
+                result.data(), size, nullptr, nullptr
+            )
+            != size) {
+            return {};
+        }
+
+        return result;
+    }
 
     LRESULT CALLBACK wnd_proc_window(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
     {
-        if (auto* wnd = reinterpret_cast<tavros::system::win32::platform_window*>(GetWindowLongPtr(hWnd, GWLP_USERDATA))) {
+        if (auto* wnd = reinterpret_cast<tavros::system::win32::platform_window*>(GetWindowLongPtrW(hWnd, GWLP_USERDATA))) {
             return wnd->process_window_message(hWnd, uMsg, wParam, lParam);
         }
         // Does not log here to avoid spam, because some messages can be sent before GWLP_USERDATA is set
         // logger.warning("Event {} occurred but the window was not found.", wm_message_to_str(uMsg));
-        return DefWindowProc(hWnd, uMsg, wParam, lParam);
+        return DefWindowProcW(hWnd, uMsg, wParam, lParam);
     }
 
     bool register_main_windowclass()
     {
-        static WNDCLASSEXA wcex;
+        static WNDCLASSEXW wcex;
         static bool        is_class_registered = false;
 
         if (is_class_registered) {
             return true;
         }
 
-        memset(&wcex, 0, sizeof(WNDCLASSEXA));
-        wcex.cbSize = sizeof(WNDCLASSEXA);
+        memset(&wcex, 0, sizeof(WNDCLASSEXW));
+        wcex.cbSize = sizeof(WNDCLASSEXW);
         wcex.style = CS_DBLCLKS;
         wcex.lpfnWndProc = wnd_proc_window;
-        wcex.hInstance = GetModuleHandle(nullptr);
-        wcex.hIcon = LoadIcon(nullptr, IDI_APPLICATION);
-        wcex.hCursor = LoadCursor(nullptr, IDC_ARROW);
+        wcex.hInstance = GetModuleHandleW(nullptr);
+        wcex.hIcon = LoadIconW(nullptr, MAKEINTRESOURCEW(32512));
+        wcex.hCursor = LoadCursorW(nullptr, MAKEINTRESOURCEW(32512));
         wcex.hbrBackground = (HBRUSH) COLOR_WINDOW;
         wcex.lpszMenuName = nullptr;
         wcex.lpszClassName = wnd_class_name;
         wcex.hIconSm = nullptr;
 
-        if (!RegisterClassEx(&wcex)) {
+        if (!RegisterClassExW(&wcex)) {
             logger.error("Failed to register windowclass {}: ", tavros::system::last_win_error_str());
             return false;
         }
-        logger.info("Registered window class {}", fmt::styled_text(wnd_class_name));
+
+        logger.info("Registered window class {}", fmt::styled_text(wnd_class_name_ascii));
 
         is_class_registered = true;
         return true;
@@ -99,16 +158,18 @@ namespace
 
     void destroy_window(HWND hWnd)
     {
-        char name[256];
-        GetWindowText(hWnd, name, sizeof(name));
+        wchar_t name[256]{};
+        GetWindowTextW(hWnd, name, static_cast<int>(std::size(name)));
+
+        const auto utf8_name = utf16_to_utf8(name);
 
         // No need to remove raw input, it is removed automatically on window destruction
         // because remove_raw_inpput_mouse() will remove raw input for all windows (for this process)
         // remove_raw_inpput_mouse(hWnd);
         if (DestroyWindow(hWnd)) {
-            ::logger.info("Window {} destroyed", fmt::styled_text(name));
+            ::logger.info("Window {} destroyed", fmt::styled_text(utf8_name));
         } else {
-            ::logger.error("Failed to destroy window {}: {}", fmt::styled_text(name), tavros::system::last_win_error_str());
+            ::logger.error("Failed to destroy window {}: {}", fmt::styled_text(utf8_name), tavros::system::last_win_error_str());
         }
     }
 } // namespace
@@ -139,10 +200,12 @@ namespace tavros::system::win32
             SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         }
 
-        auto hWnd = CreateWindowEx(
+        const auto window_name_w = utf8_to_utf16(name);
+
+        auto hWnd = CreateWindowExW(
             WS_EX_ACCEPTFILES,
             wnd_class_name,
-            name.data(),
+            window_name_w.c_str(),
             WS_OVERLAPPEDWINDOW,
             CW_USEDEFAULT,
             CW_USEDEFAULT,
@@ -150,13 +213,13 @@ namespace tavros::system::win32
             CW_USEDEFAULT,
             nullptr,
             nullptr,
-            GetModuleHandle(nullptr),
+            GetModuleHandleW(nullptr),
             nullptr
         );
 
         if (hWnd) {
             ::logger.info("Window {} created", fmt::styled_text(name));
-            SetWindowLongPtr(hWnd, GWLP_USERDATA, reinterpret_cast<uint64>(this));
+            SetWindowLongPtrW(hWnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(this));
             m_hWnd = hWnd;
 
             const UINT dpi = GetDpiForWindow(hWnd);
@@ -176,7 +239,8 @@ namespace tavros::system::win32
 
     void platform_window::set_text(tavros::core::string_view text)
     {
-        if (!SetWindowText(m_hWnd, text.data())) {
+        const auto text_w = utf8_to_utf16(text);
+        if (!SetWindowTextW(m_hWnd, text_w.c_str())) {
             ::logger.error("Failed to set window text: {}", last_win_error_str());
         }
     }
@@ -235,7 +299,7 @@ namespace tavros::system::win32
     {
         if (client_rect) {
             RECT rect{.left = 0, .top = 0, .right = width, .bottom = height};
-            AdjustWindowRect(&rect, GetWindowLong(m_hWnd, GWL_STYLE), FALSE);
+            AdjustWindowRect(&rect, GetWindowLongW(m_hWnd, GWL_STYLE), FALSE);
             if (!SetWindowPos(m_hWnd, nullptr, 0, 0, width, height, SWP_NOMOVE | SWP_NOZORDER)) {
                 ::logger.error("Failed to set client size: {}", last_win_error_str());
             }
@@ -340,6 +404,54 @@ namespace tavros::system::win32
         }
     }
 
+    core::vector<core::string> platform_window::get_dropped_files(HDROP hDrop)
+    {
+        core::vector<core::string> paths;
+
+        const UINT number = DragQueryFileW(hDrop, 0xFFFFFFFF, nullptr, 0);
+        paths.reserve(number);
+
+        for (UINT i = 0; i < number; ++i) {
+            const UINT length = DragQueryFileW(hDrop, i, nullptr, 0);
+
+            std::wstring wide_path(length + 1, L'\0');
+
+            const UINT copied = DragQueryFileW(
+                hDrop, i, wide_path.data(), static_cast<UINT>(wide_path.size())
+            );
+
+            if (copied == 0) {
+                continue;
+            }
+
+            wide_path.resize(copied);
+
+            const int utf8_length = WideCharToMultiByte(
+                CP_UTF8, WC_ERR_INVALID_CHARS,
+                wide_path.data(), static_cast<int>(wide_path.size()),
+                nullptr, 0, nullptr, nullptr
+            );
+
+            if (utf8_length <= 0) {
+                continue;
+            }
+
+            core::string path(utf8_length, '\0');
+
+            const int converted = WideCharToMultiByte(
+                CP_UTF8, WC_ERR_INVALID_CHARS,
+                wide_path.data(), static_cast<int>(wide_path.size()),
+                path.data(), utf8_length, nullptr, nullptr
+            );
+
+            if (converted == utf8_length) {
+                paths.emplace_back(std::move(path));
+            }
+        }
+
+        return paths;
+    }
+
     LRESULT platform_window::process_window_message(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
     {
         move_event_args  mvargs;
@@ -407,49 +519,28 @@ namespace tavros::system::win32
         case WM_DROPFILES: {
             HDROP hDrop = reinterpret_cast<HDROP>(wParam);
 
-            // The best way to store pointers to strings and the strings themselves
-            // in the same block of memory. So, first we calculate the total size of the
-            // strings and their number.
-            // At the beginning of the memory block, null-terminated pointers to the
-            // null-terminated strings will be stored, and at the end of the memory block,
-            // the strings themselves.
+            auto paths = get_dropped_files(hDrop);
 
-            uint32 number = DragQueryFile(hDrop, 0xFFFFFFFF, nullptr, 0);
-            size_t strings_size = 0; // Total size of null-terminated strings
+            std::vector<const char*> files;
+            files.reserve(paths.size() + 1);
 
-                                     // Calculate the total size
-            for (uint32 i = 0; i < number; ++i) {
-                // Size of the string and +1 for a null symbol
-                strings_size += DragQueryFile(hDrop, i, nullptr, 0) + 1;
+            for (const auto& path : paths) {
+                files.push_back(path.c_str());
             }
 
-            // Size of the array of pointers and +1 for a last null pointer
-            size_t strings_pointers_size = sizeof(char*) * (number + 1);
-            size_t total_size = strings_size + strings_pointers_size;
-            char*  mem_block = static_cast<char*>(malloc(total_size));
+            files.push_back(nullptr);
 
-            const char** files = reinterpret_cast<const char**>(mem_block);
-            char*        cur_str = mem_block + strings_pointers_size;
+            drop_event_args dargs = {
+                .files = files.data()
+            };
 
-            // Filling strings
-            auto remaining_size = strings_size;
-            for (uint32 i = 0; i < number; ++i) {
-                auto num_copied_chars = DragQueryFile(hDrop, i, cur_str, static_cast<UINT>(remaining_size)) + 1;
-                files[i] = const_cast<const char*>(cur_str);
-                remaining_size -= num_copied_chars;
-                cur_str += num_copied_chars;
-            }
-            files[number] = nullptr;
-
-            drop_event_args dargs = {.files = files};
             if (auto* c = m_cb_listener) {
                 c->on_drop(dargs);
             }
 
-            free(mem_block);
             DragFinish(hDrop);
-        }
             return 0;
+        }
 
         case WM_DESTROY:
             m_hWnd = nullptr;
@@ -612,7 +703,7 @@ namespace tavros::system::win32
             return 0;
         }
 
-        return DefWindowProc(m_hWnd, uMsg, wParam, lParam);
+        return DefWindowProcW(m_hWnd, uMsg, wParam, lParam);
     }
 
 } // namespace tavros::system::win32

@@ -1,6 +1,8 @@
 #pragma once
 
 #include <tavros/system/window/platform_window.hpp>
+#include <tavros/core/string.hpp>
+#include <tavros/core/containers/vector.hpp>
 
 #include <Windows.h>
 
@@ -38,6 +40,8 @@ namespace tavros::system::win32
     private:
         void button_down(LPARAM lParam, mouse_button button, bool double_click = false);
         void button_up(WPARAM wParam, LPARAM lParam, mouse_button button);
+
+        core::vector<core::string> get_dropped_files(HDROP hDrop);
 
     public:
         LRESULT process_window_message(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam);

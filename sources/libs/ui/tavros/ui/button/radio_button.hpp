@@ -1,68 +1,76 @@
 #pragma once
 
-#include <tavros/ui/view.hpp>
+#include <tavros/ui/static/mark_indicator.hpp>
+
+#include <tavros/ui/static/panel.hpp>
+#include <tavros/ui/static/label.hpp>
+
+#include <functional>
 
 namespace tavros::ui
 {
 
-    class radio_button_view : public view
+    /**
+     * @brief Radio button: a panel with a round indicator and a label next to it.
+     *        The radio buttons that are siblings (children of the same parent) form a group: only one
+     *        of them is checked. A click on an unchecked radio button checks it and unchecks the others,
+     *        a click on the checked one does nothing. Use label() to change the text and the font,
+     *        indicator() to change the size and the style of the disc.
+     */
+    class radio_button : public panel
     {
     public:
-        using select_handler = std::function<void(radio_button_view*)>;
+        using checked_handler = std::function<void(radio_button&)>;
 
-        radio_button_view(core::string_view name);
-        ~radio_button_view() noexcept override = default;
+        explicit radio_button(core::string_view name);
+        ~radio_button() noexcept override;
 
-        void              set_text(std::string_view str);
-        core::string_view text() const noexcept;
+        /// @brief Label next to the indicator.
+        ui::label& label() noexcept;
+
+        /// @brief Label next to the indicator.
+        const ui::label& label() const noexcept;
+
+        /// @brief Indicator on the left of the label.
+        ui::mark_indicator& indicator() noexcept;
+
+        /// @brief Indicator on the left of the label.
+        const ui::mark_indicator& indicator() const noexcept;
 
         /**
-         * @brief Sets the state without invoking the select handler.
-         * @note `true` unchecks all radio button siblings, so call it after the view has been added to its parent.
+         * @brief Checks or unchecks the radio button.
+         * @details Checking unchecks the other radio buttons of the group, they get no notification.
+         *          The handler is called when this radio button becomes checked.
          */
-        void set_checked(bool checked) noexcept;
+        void set_checked(bool checked);
+
+        /// @brief Returns true if the radio button is checked.
         bool is_checked() const noexcept;
 
-        /// Checked radio button of the group (this one or a sibling), nullptr if none
-        radio_button_view* checked_in_group() noexcept;
+        /// @brief Returns the checked radio button of the group (this one or a sibling), nullptr if there is none.
+        radio_button* checked_in_group() noexcept;
 
-        /// Invoked when the user selects this button
-        void set_on_select(select_handler handler);
+        /// @brief Sets the handler that is called when the radio button becomes checked.
+        void set_on_checked(checked_handler handler);
 
-        void set_font_size(float size) noexcept;
+        void draw(ui_context& ctx, core::flags<visual_state> state) override;
 
-        /// Styles of the circle itself (not of the whole row)
-        void set_box_style(const base_style& unchecked, const base_style& checked) noexcept;
+        bool supports(widget_capability capability) const noexcept override;
 
-        math::vec2 measure(math::vec2 available_border_box_size) noexcept override;
-        void       draw(ui_context& ctx) override;
-
-        void on_mouse_down(const mouse_down_event_args& e) override;
-        void on_mouse_up(const mouse_up_event_args& e) override;
-        void on_key_down(const keyboard_key_down_event_args& e) override;
-        void on_key_up(const keyboard_key_up_event_args& e) override;
-        void on_focus_lost() override;
-
-        radio_button_view* as_radio_button() noexcept override;
+        bool on_mouse_down(const mouse_down_event_args& args) override;
+        bool on_mouse_click(const mouse_click_event_args& args) override;
 
     private:
-        void select();
+        /// @brief Unchecks the other radio buttons of the group without notifications.
         void uncheck_siblings() noexcept;
 
     private:
-        select_handler      m_on_select;
-        core::string        m_str;
-        renderer::rich_text m_text;
-        geometry::aabb2     m_text_layout;
-        base_style          m_box_unchecked;
-        base_style          m_box_checked;
-        float               m_font_size = 12.0f; // pt
-        float               m_box_size = 0.0f;   // px
-        float               m_spacing = 0.0f;    // px
-        uint32              m_style_revision = 0;
-        bool                m_checked = false;
-        bool                m_dirty_text = true;
-        bool                m_key_pressed = false;
+        ui::mark_indicator m_indicator; // owned by the hierarchy, lives as long as the radio button
+        ui::label          m_label;
+
+        checked_handler m_on_checked;
+
+        state_colors_t m_text_style;
     };
 
 } // namespace tavros::ui

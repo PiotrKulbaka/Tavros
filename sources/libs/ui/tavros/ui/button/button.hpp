@@ -1,62 +1,50 @@
 #pragma once
 
-#include <tavros/ui/view.hpp>
+#include <tavros/ui/static/panel.hpp>
+#include <tavros/ui/static/label.hpp>
 
 namespace tavros::ui
 {
 
-    enum class button_kind : uint8
-    {
-        secondary,
-        primary,
-    };
-
-    class button_view : public view
+    /**
+     * @brief Push button: a panel with a centered label inside.
+     *
+     * @details The label is created in the constructor and is the only child of the button.
+     *          Use label() to change the text and the font.
+     *          The background color depends on the state: normal, hovered, pressed, disabled.
+     */
+    class button : public panel
     {
     public:
-        using click_handler = std::function<void(view*)>;
+        using click_handler = std::function<void(button&)>;
 
-        button_view(core::string_view name);
-        ~button_view() noexcept override = default;
+        explicit button(core::string_view name);
+        ~button() noexcept override = default;
 
-        void              set_text(std::string_view str);
-        core::string_view text() const noexcept;
+        /// @brief Label inside the button.
+        ui::label& label() noexcept;
 
-        void set_kind(button_kind kind) noexcept;
+        /// @brief Label inside the button.
+        const ui::label& label() const noexcept;
 
-        void set_font_size(float size) noexcept;
-
+        /// @brief Sets the handler that is called when the button is clicked.
         void set_on_click(click_handler handler);
 
-        /// When disabled, padding, border, radius and min size are not taken from the style.
-        void set_style_metrics_enabled(bool enabled) noexcept;
+        void draw(ui_context& ctx, core::flags<visual_state> state) override;
 
-        math::vec2 measure(math::vec2 available_border_box_size) noexcept override;
-        void       draw(ui_context& ctx) override;
+        bool supports(widget_capability capability) const noexcept override;
 
-        void on_mouse_down(const mouse_down_event_args& e) override;
-        void on_mouse_up(const mouse_up_event_args& e) override;
-        void on_key_down(const keyboard_key_down_event_args& e) override;
-        void on_key_up(const keyboard_key_up_event_args& e) override;
-        void on_focus_gained() override;
-        void on_focus_lost() override;
-
-        button_view* as_button() noexcept override;
+        bool on_mouse_down(const mouse_down_event_args& args) override;
+        bool on_mouse_click(const mouse_click_event_args& args) override;
 
     private:
-        void click();
+        ui::label m_label; // owned by the hierarchy, lives as long as the button
 
-    private:
-        click_handler       m_on_click;
-        core::string        m_str;
-        renderer::rich_text m_text;
-        geometry::aabb2     m_text_layout;
-        uint32              m_style_revision = 0;
-        button_kind         m_kind = button_kind::secondary;
-        float               m_font_size = 11.0f;
-        bool                m_use_style_metrics = true;
-        bool                m_dirty_text = true;
-        bool                m_key_pressed = false;
+        click_handler m_on_click;
+
+        state_colors_t m_background_style;
+        state_colors_t m_border_style;
+        state_colors_t m_text_style;
     };
 
 } // namespace tavros::ui

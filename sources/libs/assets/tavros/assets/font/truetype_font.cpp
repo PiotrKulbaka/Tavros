@@ -323,8 +323,11 @@ namespace tavros::assets
                     auto y0f = static_cast<float>(-y1) * m_scale;
                     auto x1f = static_cast<float>(x1) * m_scale;
                     auto y1f = static_cast<float>(-y0) * m_scale;
+
                     bearing.y = y1f;
                     size = math::size2(x1f - x0f, y1f - y0f);
+
+                    m_font_metrics.max_glyph_width = std::max(m_font_metrics.max_glyph_width, size.width);
                 }
 
                 m_glyphs.emplace_back(static_cast<char32>(cp), glyph_metrics{advance, bearing, size});

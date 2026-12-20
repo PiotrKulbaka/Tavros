@@ -1,115 +1,112 @@
 #pragma once
 
-#include <tavros/ui/view.hpp>
-#include <tavros/ui/interactive/text_edit.hpp>
-#include <tavros/system/clipboard.hpp>
+#include <tavros/ui/static/panel.hpp>
+#include <tavros/ui/static/label_edit.hpp>
+
+#include <functional>
 
 namespace tavros::ui
 {
 
-    struct text_input_colors
-    {
-        math::color32 text = 0xFFE5E1DF;
-        math::color32 text_disabled = 0xFF7A736F;
-        math::color32 placeholder = 0xFF8A817D;
-        math::color32 selection = 0xFF6E432E;
-        math::color32 selection_inactive = 0xFF4B3F3A;
-        math::color32 caret = 0xFFFFFFFF;
-        math::color32 focus_border = 0xFFFFA77A;
-    };
-
-    class text_input_view : public view
+    /**
+     * @brief Text editor: a panel with a scrolled label_edit, a blinking caret, mouse and keyboard input.
+     * @details Any character is accepted by default, Enter included (multiline).
+     *          A single-line field overrides is_char_allowed() and rejects U'\n': Enter then submits.
+     */
+    class text_input : public panel
     {
     public:
-        using text_handler = std::function<void(text_input_view*, core::string_view)>;
+        using text_handler = std::function<void(text_input&)>;
 
-        text_input_view(core::string_view name);
-        ~text_input_view() noexcept override = default;
+        explicit text_input(core::string_view name);
+        ~text_input() noexcept = default;
 
-        /// Shared by all text inputs, set it once at startup
-        static void set_clipboard(system::text_clipboard clipboard);
+        /// @brief Replaces the text. The changed handler is called if the text changed.
+        void set_text(core::string_view utf8);
 
-        /// Does not invoke the change handler
-        void              set_text(std::string_view str);
+        /// @brief Returns the entire text as UTF-8.
         core::string_view text() const noexcept;
 
-        void set_placeholder(std::string_view str);
-        void set_max_length(size_t length) noexcept;
-        void set_font_size(float size) noexcept;
-        void set_colors(const text_input_colors& colors) noexcept;
-        void set_box_style(const base_style& style) noexcept;
+        /**
+         * @brief Sets the hint text shown while the field is empty.
+         * @param utf8 Hint text. An empty string shows nothing.
+         */
+        void set_placeholder(core::string_view utf8);
 
-        /// Invoked after every change made by the user
-        void set_on_change(text_handler handler);
+        /// @brief Returns the hint text.
+        core::string_view placeholder() const noexcept;
 
-        /// Invoked when the user presses Enter
+        /// @brief Returns the hint label, e.g. to change its font or color.
+        ui::label& placeholder_label() noexcept;
+
+        /// @brief Returns the hint label.
+        const ui::label& placeholder_label() const noexcept;
+
+        /// @brief Sets the maximum text length in code points. Zero means unlimited.
+        void set_max_length(size_t length);
+
+        /// @brief Returns the text length in Unicode code points.
+        size_t length() const noexcept;
+
+        /// @brief Visible rows, zero means the height follows the text.
+        void set_rows(size_t rows);
+
+        /// @brief Visible columns, zero means the default width.
+        void set_columns(size_t columns);
+
+        /// @brief Called after every change of the text.
+        void set_on_changed(text_handler handler);
+
+        /// @brief Called on Enter when is_char_allowed(U'\n') is false.
         void set_on_submit(text_handler handler);
 
-        math::vec2 measure(math::vec2 available_border_box_size) noexcept override;
-        void       update(float dt) override;
-        void       draw(ui_context& ctx) override;
+        void draw(ui_context& ctx, core::flags<visual_state> state) override;
 
-        void on_mouse_down(const mouse_down_event_args& e) override;
-        void on_mouse_move(const mouse_move_event_args& e) override;
-        void on_mouse_up(const mouse_up_event_args& e) override;
-        void on_key_down(const keyboard_key_down_event_args& e) override;
-        void on_key_up(const keyboard_key_up_event_args& e) override;
-        void on_key_press(const key_press_event_args& e) override;
+        bool supports(widget_capability capability) const noexcept override;
+
         void on_focus_gained() override;
         void on_focus_lost() override;
 
+        bool on_mouse_down(const mouse_down_event_args& e) override;
+        bool on_mouse_move(const mouse_move_event_args& e) override;
+        bool on_mouse_up(const mouse_up_event_args& e) override;
+        void on_mouse_capture_lost(const mouse_capture_lost_event_args& e) override;
+
+        bool on_key_down(const keyboard_key_down_event_args& e) override;
+        bool on_key_press(const key_press_event_args& e) override;
+
     protected:
-        void select_all() noexcept
-        {
-            m_edit.select_all();
-        }
-        const base_style& box_style() const noexcept
-        {
-            return m_box_style;
-        }
-        const text_input_colors& colors() const noexcept
-        {
-            return m_colors;
-        }
+        /// @brief Tells whether a character may be typed, pasted or set. Accepts everything by default.
+        virtual bool is_char_allowed(char32 c) const noexcept;
 
     private:
-        void   sync_text();
-        void   update_layout();
-        void   update_scroll() noexcept;
-        void   copy_selection() const;
-        void   notify(const text_handler& handler);
-        float  caret_x(size_t index) const noexcept;
-        float  to_text_x(float screen_x) const noexcept;
-        size_t nearest_caret(float text_x) const noexcept;
-        size_t char_at(float text_x) const noexcept;
+        /// @brief Normalizes line breaks and drops characters that are invalid, control or not allowed.
+        core::string filtered(core::string_view utf8) const;
+
+        /// @brief Restarts the caret blinking and calls the changed handler if the text changed.
+        void commit(bool changed);
+
+        /// @brief Extends the selection to the word under the mouse, united with the initially selected one.
+        void select_words_to_mouse();
 
     private:
-        text_edit           m_edit;
-        std::string         m_utf8;
-        std::string         m_placeholder;
-        std::vector<float>  m_caret_x; // x of every caret position in text space
-        renderer::rich_text m_text;
-        renderer::rich_text m_probe;   // text + sentinel, gives caret positions
-        renderer::rich_text m_hint;
-        geometry::aabb2     m_line_layout;
-        text_input_colors   m_colors;
-        base_style          m_box_style;
-        text_handler        m_on_change;
-        text_handler        m_on_submit;
-        math::vec2          m_click_pos;
-        float               m_font_size = 12.0f;     // pt
-        float               m_line_height = 0.0f;    // px
-        float               m_default_width = 0.0f;  // px
-        float               m_caret_width = 1.0f;    // px
-        float               m_click_distance = 0.0f; // px
-        float               m_scroll = 0.0f;         // px
-        float               m_blink_time = 0.0f;     // s
-        float               m_since_click = 1000.0f; // s
-        int                 m_click_count = 0;
-        uint32              m_style_revision = 0;
-        bool                m_dirty_text = true;
-        bool                m_shift[2] = {}; // left, right
-        bool                m_ctrl[2] = {};  // left, right
+        label_edit m_line;
+        ui::label  m_placeholder;
+
+        text_handler m_on_changed;
+        text_handler m_on_submit;
+
+        state_colors_t m_background_style;
+        state_colors_t m_border_style;
+        state_colors_t m_text_style;
+
+        math::vec2 m_mouse;
+        size_t     m_word_begin = 0;
+        size_t     m_word_end = 0;
+        float      m_blink = 0.0f;
+        bool       m_has_focus = false;
+        bool       m_is_selecting = false;
+        bool       m_by_word = false;
     };
 
 } // namespace tavros::ui

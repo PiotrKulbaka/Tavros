@@ -51,6 +51,12 @@ namespace tavros::math
         /// @brief Divides this vector component-wise by another. Asserts in debug if any component of `other` is zero
         constexpr vec2& operator/=(const vec2& other) noexcept;
 
+        /// @brief Checks if this vector is approximately equal to another vector within a given tolerance.
+        constexpr bool almost_equal(const vec2 v, float epsilon = k_epsilon6) noexcept
+        {
+            return math::almost_equal(x, v.x, epsilon) && math::almost_equal(y, v.y, epsilon);
+        }
+
         /// @brief Returns true if all components are zero.
         constexpr bool is_zero() const noexcept
         {

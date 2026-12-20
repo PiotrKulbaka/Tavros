@@ -3,21 +3,14 @@
 #include <tavros/assets/font/font_atlas.hpp>
 #include <tavros/renderer/render_system.hpp>
 #include <tavros/ui/base.hpp>
-#include <tavros/ui/visual/ui_style.hpp>
+#include <tavros/ui/visual/ui_painter.hpp>
+
+#include <tavros/ui/visual/debug_overlay.hpp>
 
 namespace tavros::ui
 {
 
-    struct debug_draw_info
-    {
-        bool          debug_draw = false;
-        math::color32 content_box_color = math::color32(0x60FFC97F);
-        math::color32 padding_box_color = math::color32(0x60C5FF7F);
-        math::color32 border_box_color = math::color32(0x60ED7FFF);
-        math::color32 margin_box_color = math::color32(0x607FE9FF);
-        math::color32 hit_box_color = math::color32(0xFF8EFF7F);
-        float         hit_box_line_thickness = 2.0f;
-    };
+    class widget;
 
     class ui_context : core::noncopyable
     {
@@ -28,11 +21,6 @@ namespace tavros::ui
         renderer::render_system& render_system() const noexcept;
 
         renderer::ui_renderer& ui_renderer() noexcept;
-
-        void set_debug_draw_enabled(bool enabled) noexcept;
-
-        const debug_draw_info& debug_info() const noexcept;
-        debug_draw_info&       debug_info() noexcept;
 
         void set_dpi(float dpi) noexcept
         {
@@ -49,75 +37,76 @@ namespace tavros::ui
             return pt * m_dpi / 72.0f;
         }
 
-        const ui_style& style() const noexcept
+        void set_delta_time(float dt) noexcept
         {
-            return m_style;
+            m_delta_time = dt;
         }
 
-        void set_style(const ui_style& style) noexcept
+        float delta_time() const noexcept
         {
-            m_style = style;
-            ++m_style_revision;
+            return m_delta_time;
         }
 
-        /// Changes on every set_style(). Widgets use it to re-apply metrics.
-        uint32 style_revision() const noexcept
+        const assets::font_atlas& font_atlas() const noexcept;
+
+        renderer::rhi::texture_handle font_texture() const noexcept;
+
+        const assets::font* default_font() const noexcept
         {
-            return m_style_revision;
+            return m_rs->resource_manager()->default_font();
         }
 
-        const assets::font_atlas& font_atlas() const noexcept
+        const assets::font* load_font(core::string_view path);
+
+        void update_font_atlas();
+
+        ui_painter& painter() noexcept
         {
-            return m_font_atlas;
+            return m_painter;
         }
 
-        renderer::rhi::texture_handle font_texture() const noexcept
+        void set_ui_bounds(aabb2 bounds) noexcept
         {
-            return m_fonts_texture.is_ready() ? m_fonts_texture->gpu_texture() : renderer::rhi::texture_handle{};
+            m_ui_bounds = bounds;
         }
 
-        const assets::font* load_font(core::string_view path)
+        aabb2 ui_bounds() const noexcept
         {
-            const auto* fnt = m_rs->resource_manager()->try_get_font(path);
-            const auto* ret = fnt ? fnt : m_rs->resource_manager()->default_font();
-            m_font_atlas.register_font(ret);
-            update_font_atlas();
-            return ret;
+            return m_ui_bounds;
         }
 
-        void update_font_atlas()
+        void set_mouse_pos(math::vec2 pos) noexcept
         {
-            if (!m_font_atlas.need_to_recreate_atlas()) {
-                return;
-            }
+            m_mouse_pos = pos;
+        }
 
-            auto atlas = m_font_atlas.invalidate_old_and_bake_new_atlas(64.0f, 16.0f);
+        math::vec2 mouse_pos() const noexcept
+        {
+            return m_mouse_pos;
+        }
 
-            renderer::texture_desc::texture_load_params load_params;
-            load_params.width = atlas.width();
-            load_params.height = atlas.height();
-            load_params.gen_mipmaps = true;
-            load_params.type = renderer::rhi::texture_type::texture_2d;
-            load_params.pixel_format = renderer::rhi::pixel_format::r8sn;
-
-            renderer::texture_desc desc("UIFontAtlas", load_params);
-
-            if (m_fonts_texture) {
-                m_rs->resource_manager()->release_texture(m_fonts_texture);
-            }
-
-            m_fonts_texture = m_rs->resource_manager()->create_texture(atlas, desc);
+        debug_overlay& overlay() noexcept
+        {
+            return m_debug_overlay;
         }
 
     private:
         core::shared_ptr<renderer::render_system> m_rs;
-        debug_draw_info                           m_debug_info;
-        renderer::ui_renderer                     m_ui_renderer;
-        ui_style                                  m_style;
-        uint32                                    m_style_revision = 1;
-        float                                     m_dpi = 48.0f;
-        assets::font_atlas                        m_font_atlas;
-        renderer::texture_ref                     m_fonts_texture;
+
+        renderer::ui_renderer m_ui_renderer;
+        float                 m_dpi = 48.0f;
+        float                 m_delta_time = 0.0f;
+        assets::font_atlas    m_font_atlas;
+        renderer::texture_ref m_fonts_texture;
+        ui_painter            m_painter;
+
+        math::vec2    m_mouse_pos = {0.0f, 0.0f};
+        aabb2         m_ui_bounds = {0.0f, 0.0f, 0.0f, 0.0f};
+        debug_overlay m_debug_overlay;
+
+        widget* m_hovered = nullptr;
+        widget* m_captured = nullptr;
+        widget* m_keyboard_focus = nullptr;
     };
 
 } // namespace tavros::ui

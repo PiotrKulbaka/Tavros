@@ -33,7 +33,7 @@ namespace tavros::system
         keyboard_key key = keyboard_key::none; ///< Key associated with the event; 'none' for on_key_press.
         bool         is_prev_pressed = false;  ///< True if the key was pressed previously.
         uint16       repeats = 0;              ///< Number of repeated presses.
-        int32        key_char = 0;             ///< Unicode character code (valid only for on_key_press).
+        char32       key_char = 0;             ///< Unicode character code (valid only for on_key_press).
     };
 
     /**

@@ -59,7 +59,7 @@ namespace tavros::input
         uint64 time_us = 0;
 
         /// Key character (for key press)
-        int32 key_char = 0;
+        char32 key_char = 0;
 
         /// Number of repeats (for key press)
         uint16 repeats = 0;

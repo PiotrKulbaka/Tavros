@@ -14,11 +14,11 @@ namespace tavros::renderer
     /**
      * @brief Horizontal text alignment modes used during layout.
      */
-    enum class text_align
+    enum class text_align : int8
     {
-        left,   /// Align lines to the left edge.
-        right,  /// Align lines to the right edge.
-        center, /// Center-align each line within the available width.
+        left = -1,  /// Align lines to the left edge.
+        right = 1,  /// Align lines to the right edge.
+        center = 0, /// Center-align each line within the available width.
     };
 
     /**
@@ -72,20 +72,16 @@ namespace tavros::renderer
         /**
          * @brief Layout using precomputed line metadata.
          *
-         * Positions glyphs according to provided text_line_c data.
-         * Does not perform line breaking.
+         * Positions glyphs according to provided text_line_c data and fills
+         * text_line_c::x and text_line_c::baseline (glyph coordinates).
+         * Does not perform line breaking, use text_line_breaker::break_lines first.
          *
          * Guarantees:
          *  - position2d_c is assigned for every glyph in each line.
          *  - Horizontal alignment is applied per line.
-         *  - Returned AABB encloses all positioned glyph baselines.
-         *
-         * @tparam Text  Archetype containing glyph_c and position2d_c.
-         * @tparam Lines Archetype containing text_line_c.
-         * @param text   Glyph container.
-         * @param lines  Precomputed line metadata.
-         * @param align  Horizontal alignment mode.
-         * @param line_spacing Line spacing multiplier (1.0 = default line height).
+         *  - line.x is the position of the first glyph, line.baseline is its Y,
+         *    so line.box() encloses the line in the same space as the glyph positions.
+         *  - Returned AABB encloses the whole text block.
          *
          * @return Bounding box of the laid out text block or invalid bbox if lines.size() is zero.
          */
@@ -98,7 +94,6 @@ namespace tavros::renderer
                 return {};
             }
 
-            // Computes horizontal offset for a line depending on alignment mode
             auto shift_x = [align](float line_width) -> float {
                 switch (align) {
                 case text_align::left:
@@ -115,15 +110,19 @@ namespace tavros::renderer
             float max_width = 0.0f;
             float y = 0.0f;
 
-            lines.view<const text_line_c>().each([&](const auto& line) {
+            lines.view<text_line_c>().each([&](auto& line) {
                 float x = shift_x(line.width);
                 y += math::abs(line.ascent_y);
+
+                line.x = x;
+                line.baseline = y;
+
                 if (max_width < line.width) {
                     max_width = line.width;
                 }
                 TAV_ASSERT(static_cast<size_t>(line.first_glyph_index + line.glyph_count) <= text.size());
                 text.view<const glyph_c, position2d_c>().each_n(line.first_glyph_index, line.glyph_count, [&](const auto& g, auto& p) {
-                    p.set(x, y);
+                    p.value.set(x, y);
                     x += g.step_x;
                 });
                 y += math::abs(line.descent_y) + math::abs(line.descent_y - line.ascent_y) * (line_spacing - 1.0f);

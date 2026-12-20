@@ -3,36 +3,19 @@
 namespace tavros::renderer
 {
 
-    rich_text::rich_text(const assets::font* initial_font, float initial_font_size) noexcept
+    rich_text::rich_text() noexcept
         : m_dirty(true)
-        , m_cur_font(initial_font)
-        , m_cur_font_size(initial_font_size)
-        , m_cur_fill_color(math::color32(255, 255, 255, 255))
-        , m_cur_outline_color(math::color32(0, 0, 0, 0))
+        , m_metrics_dirty(false)
         , m_line_wrap_width(-1.0f)
         , m_text_align(text_align::left)
         , m_line_spacing(1.0f)
+        , m_aabb{}
     {
     }
 
-    void rich_text::set_font(const assets::font* font) noexcept
+    void rich_text::set_default_text_style(text_style style) noexcept
     {
-        m_cur_font = font;
-    }
-
-    void rich_text::set_font_size(float size) noexcept
-    {
-        m_cur_font_size = size;
-    }
-
-    void rich_text::set_fill_color(math::color32 color) noexcept
-    {
-        m_cur_fill_color = color;
-    }
-
-    void rich_text::set_outline_color(math::color32 color) noexcept
-    {
-        m_cur_outline_color = color;
+        m_default_style = style;
     }
 
     void rich_text::set_line_spacing(float spacing) noexcept
@@ -43,12 +26,22 @@ namespace tavros::renderer
         }
     }
 
+    float rich_text::line_spacing() const noexcept
+    {
+        return m_line_spacing;
+    }
+
     void rich_text::set_line_wrap_width(float width) noexcept
     {
         if (width != m_line_wrap_width) {
             m_line_wrap_width = width;
             m_dirty = true;
         }
+    }
+
+    float rich_text::line_wrap_width() const noexcept
+    {
+        return m_line_wrap_width;
     }
 
     void rich_text::set_text_align(text_align align) noexcept
@@ -59,43 +52,103 @@ namespace tavros::renderer
         }
     }
 
-    void rich_text::append_text(core::string_view str)
+    text_align rich_text::alignment() const noexcept
     {
+        return m_text_align;
+    }
+
+    void rich_text::append_text(core::string_view str, text_style style)
+    {
+        TAV_ASSERT(style.font);
+
         if (!str.empty()) {
-            text_builder::append_text(m_text, str, m_cur_font, m_cur_font_size);
-            m_text.view<glyph_style_c>().each([&](glyph_style_c& s) {
-                s.fill_color = m_cur_fill_color;
-                s.outline_color = m_cur_outline_color;
+            const auto begin = m_glyphs.size();
+            text_builder::append_text(m_glyphs, str, style.font, style.size);
+            const auto end = m_glyphs.size();
+            const auto count = end - begin;
+            m_glyphs.view<glyph_style_c>().each_n(begin, count, [&](glyph_style_c& gs) {
+                gs.color = style.color;
             });
             m_dirty = true;
+            m_metrics_dirty = true;
         }
+    }
+
+    void rich_text::set_text(core::string_view str, text_style style)
+    {
+        clear();
+        append_text(str, style);
+    }
+
+    void rich_text::set_text_color(math::color32 color) noexcept
+    {
+        m_glyphs.view<glyph_style_c>().each([&](glyph_style_c& gs) { gs.color = color; });
     }
 
     void rich_text::clear() noexcept
     {
-        m_text.clear();
+        m_glyphs.clear();
+        m_lines.clear();
         m_dirty = true;
+        m_metrics_dirty = false;
+    }
+
+    bool rich_text::empty() const noexcept
+    {
+        return m_glyphs.empty();
+    }
+
+    size_t rich_text::glyph_count() const noexcept
+    {
+        return m_glyphs.size();
     }
 
     void rich_text::shrink_to_fit()
     {
-        m_text.shrink_to_fit();
+        m_glyphs.shrink_to_fit();
+        m_glyphs.shrink_to_fit();
+        m_lines.shrink_to_fit();
+    }
+
+    bool rich_text::is_dirty() const noexcept
+    {
+        return m_dirty;
     }
 
     geometry::aabb2 rich_text::layout() noexcept
     {
-        text_builder::resolve_metrics(m_text, 0, m_text.size());
+        // The metrics are resolved once after the glyphs are added, not on every call
+        if (m_metrics_dirty) {
+            text_builder::resolve_metrics(m_glyphs, 0, m_glyphs.size());
+            m_metrics_dirty = false;
+        }
         if (m_dirty) {
-            m_aabb = text_layouter::layout(m_text, m_line_wrap_width, m_text_align, m_line_spacing);
+            if (m_default_style.font) {
+                float ascent_y = m_default_style.font->get_font_metrics().ascent_y * m_default_style.size;
+                float descent_y = m_default_style.font->get_font_metrics().descent_y * m_default_style.size;
+                text_line_breaker::break_lines(m_glyphs, m_lines, m_line_wrap_width, ascent_y, descent_y);
+            } else {
+                text_line_breaker::break_lines(m_glyphs, m_lines, m_line_wrap_width);
+            }
+            m_aabb = text_layouter::layout(m_glyphs, m_lines, m_text_align, m_line_spacing);
             m_dirty = false;
         }
         return m_aabb;
     }
 
-    const text_archetype& rich_text::text() noexcept
+    const geometry::aabb2& rich_text::bounds() const noexcept
     {
-        layout();
-        return m_text;
+        return m_aabb;
+    }
+
+    const text_archetype& rich_text::glyphs() const noexcept
+    {
+        return m_glyphs;
+    }
+
+    const text_lines_archetype& rich_text::lines() const noexcept
+    {
+        return m_lines;
     }
 
 } // namespace tavros::renderer

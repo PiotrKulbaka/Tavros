@@ -1,6 +1,10 @@
 #pragma once
 
 #include <tavros/core/types.hpp>
+#include <tavros/core/containers/vector.hpp>
+#include <tavros/core/string.hpp>
+#include <tavros/core/string_view.hpp>
+#include <tavros/core/memory/buffer_view.hpp>
 
 namespace tavros::core
 {
@@ -81,5 +85,100 @@ namespace tavros::core
      * @return True if the codepoint is considered whitespace.
      */
     bool is_unicode_whitespace(char32 cp) noexcept;
+
+    /**
+     * @brief Checks whether a Unicode code point is valid.
+     *
+     * A valid code point is within the Unicode range U+0000 to U+10FFFF
+     * and is not a surrogate code point (U+D800 to U+DFFF).
+     *
+     * @param c Unicode code point.
+     * @return True if the code point is valid.
+     */
+    bool is_unicode_valid(char32 c) noexcept;
+
+    /**
+     * @brief Checks whether a Unicode code point is a control character.
+     *
+     * Recognizes the C0 and C1 control character ranges:
+     * - U+0000 to U+001F
+     * - U+007F to U+009F
+     *
+     * @param c Unicode code point.
+     * @return True if the code point is a control character.
+     */
+    bool is_unicode_control(char32 c) noexcept;
+
+    /**
+     * @brief Appends UTF-8 text decoded as UTF-32 to an existing vector.
+     *
+     * Decodes the input using extract_utf8_codepoint() and appends
+     * the resulting code points to @p out. Invalid UTF-8 sequences
+     * are replaced with U+FFFD.
+     *
+     * Existing contents of @p out are preserved.
+     *
+     * @param str UTF-8 encoded input string.
+     * @param out Vector receiving the decoded Unicode code points.
+     */
+    void append_utf8_to_utf32(string_view str, vector<char32>& out);
+
+    /**
+     * @brief Appends UTF-32 code points encoded as UTF-8 to an existing string.
+     *
+     * Encodes each code point using encode_utf8_codepoint() and appends
+     * the resulting UTF-8 bytes to @p out. Invalid code points are
+     * replaced with U+FFFD.
+     *
+     * Existing contents of @p out are preserved.
+     *
+     * @param chars UTF-32 code points to encode.
+     * @param out String receiving the encoded UTF-8 bytes.
+     */
+    void append_utf32_to_utf8(buffer_view<char32> chars, string& out);
+
+    /**
+     * @brief Checks whether a byte is a UTF-8 continuation byte.
+     *
+     * A continuation byte has the bit pattern `10xxxxxx`. It never starts a
+     * code point: it only continues a multi-byte sequence.
+     *
+     * @param c Byte to check.
+     * @return True if the byte is a continuation byte.
+     */
+    bool is_utf8_continuation(char c) noexcept;
+
+    /**
+     * @brief Converts a byte offset in a UTF-8 string to a code point index.
+     *
+     * Counts the code points that start before @p byte_offset.
+     *
+     * - If @p byte_offset points into the middle of a sequence, it is rounded
+     *   down to the start of that code point.
+     * - If @p byte_offset is greater than `s.size()`, it is clamped to `s.size()`.
+     *
+     * The string is expected to be valid UTF-8. Complexity is O(byte_offset).
+     *
+     * @param s           UTF-8 encoded string.
+     * @param byte_offset Offset in bytes from the start of @p s.
+     * @return Index of the code point that contains @p byte_offset
+     *         (the code point count when the offset is at or past the end).
+     */
+    size_t utf8_byte_offset_to_codepoint_index(string_view s, size_t byte_offset) noexcept;
+
+    /**
+     * @brief Converts a code point index in a UTF-8 string to a byte offset.
+     *
+     * The returned offset always lies on a code point boundary.
+     * If @p codepoint_index is greater than or equal to the number of code points,
+     * the result is `s.size()`.
+     *
+     * The string is expected to be valid UTF-8. Complexity is O(codepoint_index).
+     *
+     * @param s               UTF-8 encoded string.
+     * @param codepoint_index Index of the code point.
+     * @return Byte offset of the start of the code point, or `s.size()` if out of range.
+     */
+    size_t utf8_codepoint_index_to_byte_offset(string_view s, size_t codepoint_index) noexcept;
 
 } // namespace tavros::core

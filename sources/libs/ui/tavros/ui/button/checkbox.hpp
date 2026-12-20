@@ -1,58 +1,61 @@
 #pragma once
 
-#include <tavros/ui/view.hpp>
+#include <tavros/ui/static/mark_indicator.hpp>
+#include <tavros/ui/static/label.hpp>
+
+#include <functional>
 
 namespace tavros::ui
 {
 
-    class checkbox_view : public view
+    /**
+     * @brief Check box: a panel with a squared indicator and a label next to it.
+     *        Use label() to change the text and the font, indicator() to change the
+     *        size and the style of the disc.
+     */
+    class checkbox : public panel
     {
     public:
-        using change_handler = std::function<void(checkbox_view*, bool)>;
+        using toggle_handler = std::function<void(checkbox&)>;
 
-        checkbox_view(core::string_view name);
-        ~checkbox_view() noexcept override = default;
+        explicit checkbox(core::string_view name);
+        ~checkbox() noexcept override = default;
 
-        void              set_text(std::string_view str);
-        core::string_view text() const noexcept;
+        /// @brief Label next to the indicator.
+        ui::label& label() noexcept;
 
-        /// Does not invoke the change handler
-        void set_checked(bool checked) noexcept;
+        /// @brief Label next to the indicator.
+        const ui::label& label() const noexcept;
+
+        /// @brief Indicator on the left of the label.
+        mark_indicator& indicator() noexcept;
+
+        /// @brief Indicator on the left of the label.
+        const mark_indicator& indicator() const noexcept;
+
+        /// @brief Sets whether the checkbox is checked. The handler is called if the state changed.
+        void set_checked(bool checked);
+
+        /// @brief Returns true if the checkbox is checked.
         bool is_checked() const noexcept;
 
-        void set_on_change(change_handler handler);
+        /// @brief Sets the handler that is called when the state of the checkbox changed.
+        void set_on_toggled(toggle_handler handler);
 
-        void set_font_size(float size) noexcept;
+        void draw(ui_context& ctx, core::flags<visual_state> state) override;
 
-        /// Styles of the box itself (not of the whole row)
-        void set_box_style(const base_style& unchecked, const base_style& checked) noexcept;
+        bool supports(widget_capability capability) const noexcept override;
 
-        math::vec2 measure(math::vec2 available_border_box_size) noexcept override;
-        void       draw(ui_context& ctx) override;
-
-        void on_mouse_down(const mouse_down_event_args& e) override;
-        void on_mouse_up(const mouse_up_event_args& e) override;
-        void on_key_down(const keyboard_key_down_event_args& e) override;
-        void on_key_up(const keyboard_key_up_event_args& e) override;
-        void on_focus_lost() override;
+        bool on_mouse_down(const mouse_down_event_args& args) override;
+        bool on_mouse_click(const mouse_click_event_args& args) override;
 
     private:
-        void toggle();
+        mark_indicator m_indicator; // owned by the hierarchy, lives as long as the checkbox
+        ui::label      m_label;
 
-    private:
-        change_handler      m_on_change;
-        core::string        m_str;
-        renderer::rich_text m_text;
-        geometry::aabb2     m_text_layout;
-        base_style          m_box_unchecked;
-        base_style          m_box_checked;
-        float               m_font_size = 12.0f; // pt
-        float               m_box_size = 0.0f;   // px
-        float               m_spacing = 0.0f;    // px
-        uint32              m_style_revision = 0;
-        bool                m_checked = false;
-        bool                m_dirty_text = true;
-        bool                m_key_pressed = false;
+        toggle_handler m_on_toggled;
+
+        state_colors_t m_text_style;
     };
 
 } // namespace tavros::ui

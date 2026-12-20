@@ -76,6 +76,32 @@ namespace tavros::geometry
             );
         }
 
+        /**
+         * @brief Return expanded AABB with indent.
+         */
+        [[nodiscard]] radius4 expanded(radius4 r) const noexcept
+        {
+            return {
+                std::max(top_left + r.top_left, 0.0f),
+                std::max(top_right + r.top_right, 0.0f),
+                std::max(bottom_right + r.bottom_right, 0.0f),
+                std::max(bottom_left + r.bottom_left, 0.0f)
+            };
+        }
+
+        /**
+         * @brief Returns shrinked AABB with indent.
+         */
+        [[nodiscard]] radius4 shrinked(radius4 r) const noexcept
+        {
+            return {
+                std::max(top_left - r.top_left, 0.0f),
+                std::max(top_right - r.top_right, 0.0f),
+                std::max(bottom_right - r.bottom_right, 0.0f),
+                std::max(bottom_left - r.bottom_left, 0.0f)
+            };
+        }
+
         /** @brief Adds two radii component-wise. */
         [[nodiscard]]
         constexpr radius4 operator+(const radius4& rhs) const noexcept

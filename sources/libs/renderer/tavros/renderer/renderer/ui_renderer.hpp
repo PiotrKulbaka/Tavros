@@ -285,10 +285,7 @@ namespace tavros::renderer
         [[nodiscard]] ui_draw_builder sdf(geometry::aabb2 aabb, rhi::texture_handle tex, math::vec4 atlas_rect, float sdf_pad_size = 1.0f) noexcept;
         [[nodiscard]] ui_draw_builder sdf(geometry::obb2 obb, rhi::texture_handle tex, math::vec4 atlas_rect, float sdf_pad_size = 1.0f) noexcept;
 
-        //[[nodiscard]] ui_draw_builder text(const text_archetype& text, uint32 first, uint32 size, rhi::texture_handle atlas);
-
         void push_scissor_rect(geometry::aabb2 sc);
-
         void pop_scissor_rect() noexcept;
 
         [[nodiscard]] ui_render_data_t take() noexcept;

@@ -146,30 +146,33 @@ namespace tavros::renderer
          *
          * @param text Glyph container.
          * @param lines Output line container.
-         * @param line_wrap_width Maximum allowed width (0 disables wrapping).
+         * @param line_wrap_width Maximum allowed width (-1.0 disables wrapping).
          */
         template<
             core::archetype_with<glyph_c>     Text,
             core::archetype_with<text_line_c> Lines>
-        static void break_lines(Text& text, Lines& lines, float line_wrap_width = 0.0f)
+        static void break_lines(Text& text, Lines& lines, float line_wrap_width = -1.0f, float default_ascent_y = 0.0f, float default_descent_y = 0.0f)
         {
             lines.clear();
 
-            // Iterate until all glyphs are processed
             size_t i = 0;
             size_t end = text.size();
             auto&  glyphs = text.get<glyph_c>();
-            float  ascent_y = 0.0f;
-            float  descent_y = 0.0f;
+            float  ascent_y = default_ascent_y;
+            float  descent_y = default_descent_y;
             float  width = 0.0f;
-            bool   wrap_enabled = line_wrap_width > 0.0f;
+            bool   wrap_enabled = line_wrap_width >= 0.0f;
 
             TAV_ASSERT(text.size() < 0xffffffffull);
 
             while (i < end) {
                 auto next_i = break_next_line(i, end, glyphs, ascent_y, descent_y, width, wrap_enabled, line_wrap_width);
-                lines.emplace_back(text_line_c{i, next_i - i, ascent_y, descent_y, width});
+                lines.emplace_back(text_line_c{i, next_i - i, ascent_y, descent_y, width, 0.0f, 0.0f});
                 i = next_i;
+            }
+
+            if (glyphs.size() == 0 || core::is_unicode_line_break(glyphs[glyphs.size() - 1].codepoint)) {
+                lines.emplace_back(text_line_c{i, 0, ascent_y, descent_y, 0.0f, 0.0f, 0.0f});
             }
         }
     };

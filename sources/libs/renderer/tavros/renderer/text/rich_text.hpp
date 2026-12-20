@@ -3,74 +3,101 @@
 #include <tavros/assets/font/font_atlas.hpp>
 #include <tavros/renderer/text/text_layouter.hpp>
 #include <tavros/renderer/text/text_builder.hpp>
+#include <tavros/renderer/text/text_line_breaker.hpp>
 #include <tavros/renderer/components/all.hpp>
 
 namespace tavros::renderer
 {
 
-    /**
-     * @brief Per-glyph rendering style.
-     */
+    /// Per-glyph style data.
     struct glyph_style_c
     {
-        /// @brief Glyph fill color.
-        math::color32 fill_color;
-
-        /// @brief Glyph outline color.
-        math::color32 outline_color;
+        math::color32 color;
     };
 
-    /// Text archetype containing glyph data and layout information.
+    /// Text archetype containing glyph data, layout information and per-glyph style.
     using text_archetype = core::basic_archetype<glyph_c, rect_layout_c, position2d_c, glyph_style_c>;
+
+    /// Lines of the laid out text.
+    using text_lines_archetype = core::basic_archetype<text_line_c>;
 
     /**
      * @brief Rich text container with formatting and layout support.
+     *
+     * @details The style is passed to every append_text() call, there is no hidden
+     *          "current style". The layout parameters (line spacing, wrap width, alignment)
+     *          apply to the whole text. The layout is computed lazily by layout() or text().
      */
     class rich_text
     {
     public:
-        /**
-         * @brief Constructs a rich text object.
-         * @param initial_font Initial font used for appended text.
-         * @param initial_font_size Initial font size in pixels.
-         */
-        rich_text(const assets::font* initial_font = {}, float initial_font_size = 1.0f) noexcept;
+        /// Style of an appended piece of text.
+        struct text_style
+        {
+            const assets::font* font = nullptr;                ///< Font of the text, must not be nullptr.
+            float               size = 12.0f;                  ///< Font size in pixels.
+            math::color32       color = math::colors::k_white; ///< Glyph fill color.
+        };
 
-        /** @brief Destroys the rich text object. */
+    public:
+        /// @brief Constructs an empty rich text with default layout parameters.
+        rich_text() noexcept;
+
+        /// @brief Destroys the rich text object.
         ~rich_text() noexcept = default;
 
-        /** @brief Sets the current font for subsequently appended text. */
-        void set_font(const assets::font* font) noexcept;
+        /// @brief 
+        void set_default_text_style(text_style style) noexcept;
 
-        /** @brief Sets the current font size in pixels. */
-        void set_font_size(float size_px) noexcept;
-
-        /** @brief Sets the current glyph fill color. */
-        void set_fill_color(math::color32 color) noexcept;
-
-        /** @brief Sets the current glyph outline color. */
-        void set_outline_color(math::color32 color) noexcept;
-
-        /** @brief Sets the line spacing multiplier. */
+        /// @brief Sets the line spacing multiplier.
         void set_line_spacing(float spacing) noexcept;
 
-        /** @brief Sets the maximum line width used for word wrapping. (-1.0 - disable wrapping) */
-        void set_line_wrap_width(float width) noexcept;
+        /// @brief Returns the line spacing multiplier.
+        float line_spacing() const noexcept;
 
-        /** @brief Sets the horizontal text alignment. */
+        /// @brief Sets the maximum line width used for word wrapping. (-1.0 - disable wrapping)
+        void set_line_wrap_width(float width = -1.0f) noexcept;
+
+        /// @brief Returns the maximum line width used for word wrapping. (-1.0 - wrapping is disabled)
+        float line_wrap_width() const noexcept;
+
+        /// @brief Sets the horizontal text alignment.
         void set_text_align(text_align align) noexcept;
 
-        /**
-         * @brief Appends text using the current formatting state.
-         * @param str UTF-8 text to append.
-         */
-        void append_text(core::string_view str);
+        /// @brief Returns the horizontal text alignment.
+        text_align alignment() const noexcept;
 
-        /** @brief Removes all text and formatting data. */
+        /**
+         * @brief Appends text with the given style.
+         * @param str UTF-8 text to append.
+         * @param style Style of the appended text, style.font must not be nullptr.
+         */
+        void append_text(core::string_view str, text_style style);
+
+        /**
+         * @brief Replaces the whole text.
+         * @param str UTF-8 text.
+         * @param style Style of the text, style.font must not be nullptr.
+         * @details Equal to clear() followed by append_text().
+         */
+        void set_text(core::string_view str, text_style style);
+
+        void set_text_color(math::color32 color) noexcept;
+
+        /// @brief Removes all text and formatting data.
         void clear() noexcept;
 
-        /** @brief Releases unused memory. */
+        /// @brief Returns true if there are no glyphs.
+        bool empty() const noexcept;
+
+        /// @brief Returns the number of glyphs.
+        size_t glyph_count() const noexcept;
+
+        /// @brief Releases unused memory.
         void shrink_to_fit();
+
+        /// @brief Returns true if the text or the layout parameters changed since the last layout().
+        bool is_dirty() const noexcept;
 
         /**
          * @brief Computes the text layout if it is dirty.
@@ -79,22 +106,28 @@ namespace tavros::renderer
         geometry::aabb2 layout() noexcept;
 
         /**
-         * @brief Returns the laid out text archetype.
-         * @return Reference to the internal text archetype.
+         * @brief Returns the bounding box of the last computed layout.
+         * @note Does not recompute anything, the value is valid after layout() or text()
+         *       and is outdated while is_dirty() is true.
          */
-        const text_archetype& text() noexcept;
+        const geometry::aabb2& bounds() const noexcept;
+
+        /// @return Reference to the internal text archetype.
+        const text_archetype& glyphs() const noexcept;
+
+        /// @brief Returns the lines of the last computed layout.
+        const text_lines_archetype& lines() const noexcept;
 
     private:
-        text_archetype      m_text;
-        bool                m_dirty;
-        const assets::font* m_cur_font;
-        float               m_cur_font_size;
-        math::color32       m_cur_fill_color;
-        math::color32       m_cur_outline_color;
-        float               m_line_wrap_width;
-        text_align          m_text_align;
-        float               m_line_spacing;
-        geometry::aabb2     m_aabb;
+        text_archetype       m_glyphs;
+        text_lines_archetype m_lines;
+        bool                 m_dirty;         ///< The layout must be computed again.
+        bool                 m_metrics_dirty; ///< Glyphs were added, their metrics are not resolved yet.
+        text_align           m_text_align;
+        float                m_line_wrap_width;
+        float                m_line_spacing;
+        text_style           m_default_style;
+        geometry::aabb2      m_aabb;
     };
 
 } // namespace tavros::renderer

@@ -1,6 +1,8 @@
 #pragma once
 
+#include <tavros/core/types.hpp>
 #include <string>
+#include <tavros/core/string_view.hpp>
 
 namespace tavros::core
 {

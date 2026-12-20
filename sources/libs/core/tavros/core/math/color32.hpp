@@ -2,6 +2,7 @@
 
 #include <tavros/core/types.hpp>
 #include <tavros/core/math/vec4.hpp>
+#include <tavros/core/string_view.hpp>
 
 namespace tavros::math
 {
@@ -60,6 +61,16 @@ namespace tavros::math
             , b(static_cast<uint8>(color.b * 255.0f))
             , a(static_cast<uint8>(color.a * 255.0f))
         {
+        }
+
+        constexpr bool operator==(const color32& other) const noexcept
+        {
+            return packed == other.packed;
+        }
+
+        constexpr bool operator!=(const color32& other) const noexcept
+        {
+            return packed != other.packed;
         }
 
         /**
@@ -148,13 +159,13 @@ namespace tavros::math
         inline constexpr color32 k_blue{0xFFFF0000};
         inline constexpr color32 k_teal{0xFF808000};
         inline constexpr color32 k_aqua{0xFFFFFF00};
+        inline constexpr color32 k_transparent{0x00FFFFFF};
 
         // Neutral colors
         inline constexpr color32 k_off_white{0xFFF5F5F5};
         inline constexpr color32 k_gainsboro{0xFFDCDCDC};
-        inline constexpr color32 k_dark_gray{0xFFA9A9A9};
+        inline constexpr color32 k_dark_gray{0xFF404040};
         inline constexpr color32 k_dim_gray{0xFF696969};
-        inline constexpr color32 k_charcoal{0xFF404040};
         inline constexpr color32 k_dark_charcoal{0xFF2F2F2F};
         inline constexpr color32 k_nero{0xFF1C1C1C};
         inline constexpr color32 k_beige{0xFFF5F5DC};
@@ -175,5 +186,79 @@ namespace tavros::math
         inline constexpr color32 k_phlox{0xFFF044D9};
         inline constexpr color32 k_vermilion{0xFF3442E3};
     } // namespace colors
+
+    /**
+     * format: #RRGGBBAA
+     * format: #RRGGBB (AA == FF)
+     * format: #RGB (A == FF)
+     * format: #RGBA
+     */
+    constexpr color32 make_color32(core::string_view hex) noexcept
+    {
+        constexpr auto k_invalid_color = color32(0xFF000080);
+
+        const auto* p = hex.data();
+        const auto* end = p + hex.size();
+
+        // Optional hash
+        if (p < end) {
+            if (*p == '#') {
+                ++p;
+            }
+        }
+
+        // Parse up to 8 hex digits, stop at the first invalid character
+        uint32 d[8] = {};
+        uint32 n = 0;
+
+        while (p < end && n < 8) {
+            const char c = *p;
+            uint32     v = 0;
+
+            if (c >= '0' && c <= '9') {
+                v = static_cast<uint32>(c - '0');
+            } else if (c >= 'a' && c <= 'f') {
+                v = static_cast<uint32>(c - 'a') + 10;
+            } else if (c >= 'A' && c <= 'F') {
+                v = static_cast<uint32>(c - 'A') + 10;
+            } else {
+                break;
+            }
+
+            d[n++] = v;
+            ++p;
+        }
+
+        switch (n) {
+        case 8: // RRGGBBAA
+            return color32(
+                static_cast<uint8>((d[0] << 4) | d[1]),
+                static_cast<uint8>((d[2] << 4) | d[3]),
+                static_cast<uint8>((d[4] << 4) | d[5]),
+                static_cast<uint8>((d[6] << 4) | d[7])
+            );
+        case 6: // RRGGBB
+            return color32(
+                static_cast<uint8>((d[0] << 4) | d[1]),
+                static_cast<uint8>((d[2] << 4) | d[3]),
+                static_cast<uint8>((d[4] << 4) | d[5])
+            );
+        case 4: // RGBA
+            return color32(
+                static_cast<uint8>(d[0] * 17),
+                static_cast<uint8>(d[1] * 17),
+                static_cast<uint8>(d[2] * 17),
+                static_cast<uint8>(d[3] * 17)
+            );
+        case 3: // RGB
+            return color32(
+                static_cast<uint8>(d[0] * 17),
+                static_cast<uint8>(d[1] * 17),
+                static_cast<uint8>(d[2] * 17)
+            );
+        default:
+            return k_invalid_color;
+        }
+    }
 
 } // namespace tavros::math

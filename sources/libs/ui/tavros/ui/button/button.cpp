@@ -1,179 +1,65 @@
 #include <tavros/ui/button/button.hpp>
-#include <tavros/ui/visual/text_draw.hpp>
 
 namespace tavros::ui
 {
 
-    button_view::button_view(core::string_view name)
-        : view(name)
+    button::button(core::string_view name)
+        : panel(name)
+        , m_label(name)
     {
-        set_focusable(true);
-        set_text(name);
-        set_clickable(true);
+        m_background_style = k_button_default_background_colors;
+        m_border_style = k_button_default_border_colors;
+        m_text_style = k_button_default_text_colors;
+
+        m_label.set_text_alignment(text_align::center);
+        m_label.set_horizontal_alignment(h_alignment::center);
+        m_label.set_vertical_alignment(v_alignment::center);
+        m_label.set_font_size(k_button_default_font_size);
+        set_border_radius(k_button_default_border_radius);
+        set_border(k_button_default_border_thickness);
+        set_padding(k_button_default_padding);
+        add_child(&m_label);
     }
 
-    void button_view::set_text(std::string_view str)
+    ui::label& button::label() noexcept
     {
-        m_str = str;
-        m_dirty_text = true;
+        return m_label;
     }
 
-    core::string_view button_view::text() const noexcept
+    const ui::label& button::label() const noexcept
     {
-        return m_str;
+        return m_label;
     }
 
-    void button_view::set_kind(button_kind kind) noexcept
-    {
-        m_kind = kind;
-    }
-
-    void button_view::set_font_size(float size) noexcept
-    {
-        m_font_size = size;
-        m_dirty_text = true;
-    }
-
-    void button_view::set_on_click(click_handler handler)
+    void button::set_on_click(click_handler handler)
     {
         m_on_click = std::move(handler);
     }
 
-    void button_view::set_style_metrics_enabled(bool enabled) noexcept
+    void button::draw(ui_context& ctx, core::flags<visual_state> state)
     {
-        m_use_style_metrics = enabled;
-        m_style_revision = 0;
+        set_background_color(m_background_style.get(state));
+        set_border_color(m_border_style.get(state));
+        m_label.set_font_color(m_text_style.get(state));
+        panel::draw(ctx, state);
     }
 
-    math::vec2 button_view::measure(math::vec2 available_border_box_size) noexcept
+    bool button::supports(widget_capability capability) const noexcept
     {
-        TAV_UNUSED(available_border_box_size);
-
-        m_text.set_line_wrap_width(-1.0f);
-        m_text_layout = m_text.layout();
-
-        return resolve_desired_size(m_text_layout.size());
+        return capability == widget_capability::pointer;
     }
 
-    void button_view::draw(ui_context& ctx)
+    bool button::on_mouse_down(const mouse_down_event_args& e)
     {
-        if (m_style_revision != ctx.style_revision()) {
-            const auto& s = ctx.style();
-
-            if (m_use_style_metrics) {
-                set_padding(thickness4(s.padding_x, s.padding_y, s.padding_x, s.padding_y));
-                set_border(thickness4(s.border_width, s.border_width, s.border_width, s.border_width));
-                set_border_radius(radius4(s.radius));
-                set_min_size(math::vec2(0.0f, s.control_height));
-            }
-
-
-            m_text.set_font(ctx.load_font(s.font_family));
-            m_text.set_font_size(ctx.pt_to_px(m_font_size));
-
-            m_style_revision = ctx.style_revision();
-        }
-
-        if (m_dirty_text) {
-            m_text.clear();
-            m_text.append_text(m_str);
-            m_dirty_text = false;
-        }
-
-        if (!is_enabled()) {
-            m_key_pressed = false;
-        }
-
-        view::draw(ctx);
-
-        if (!is_visible()) {
-            return;
-        }
-
-        const auto& s = ctx.style();
-        const auto& colors = m_kind == button_kind::primary ? s.primary : s.secondary;
-        const auto  st = make_widget_state(is_enabled(), is_clicked(), m_is_entered);
-        auto&       r = ctx.ui_renderer();
-
-        // Center the text; if it doesn't fit, keep its beginning visible
-        const auto cb = content_box();
-        const auto cb_size = cb.size();
-        const auto text_size = m_text_layout.size();
-        const auto origin = math::vec2(
-            std::floor(cb.min.x + std::max((cb_size.x - text_size.x) * 0.5f, 0.0f) - m_text_layout.min.x),
-            std::floor(cb.min.y + (cb_size.y - text_size.y) * 0.5f - m_text_layout.min.y)
-        );
-
-        r.push_scissor_rect(padding_box());
-        draw_text(ctx, m_text, origin, colors.text.get(st));
-        r.pop_scissor_rect();
+        return e.button == mouse_button::primary;
     }
 
-    void button_view::on_mouse_down(const mouse_down_event_args& e)
+    bool button::on_mouse_click(const mouse_click_event_args&)
     {
-        if (is_enabled() && e.button == mouse_button::primary) {
-            m_is_clicked = true;
+        if (m_on_click) {
+            m_on_click(*this);
         }
-    }
-
-    void button_view::on_mouse_up(const mouse_up_event_args& e)
-    {
-        if (e.button != mouse_button::primary || !m_is_clicked) {
-            return;
-        }
-
-        m_is_clicked = false;
-
-        // m_is_entered is false if the pointer was dragged away: click is cancelled
-        if (is_enabled() && m_is_entered) {
-            if (m_is_clickable) {
-                click(); // must be last: the handler may destroy this view
-            }
-        }
-    }
-
-    void button_view::on_key_down(const keyboard_key_down_event_args& e)
-    {
-        if (is_enabled() && (e.key == keyboard_key::k_enter || e.key == keyboard_key::k_space)) {
-            m_key_pressed = true;
-        }
-    }
-
-    void button_view::on_key_up(const keyboard_key_up_event_args& e)
-    {
-        if (!(e.key == keyboard_key::k_enter || e.key == keyboard_key::k_space) || !m_key_pressed) {
-            return;
-        }
-
-        m_key_pressed = false;
-
-        if (is_enabled()) {
-            click(); // must be last: the handler may destroy this view
-        }
-    }
-
-    void button_view::on_focus_gained()
-    {
-        view::on_focus_gained();
-    }
-
-    void button_view::on_focus_lost()
-    {
-        view::on_focus_lost();
-        m_key_pressed = false;
-    }
-
-    button_view* button_view::as_button() noexcept
-    {
-        return this;
-    }
-
-    void button_view::click()
-    {
-        // Copy: the handler may replace itself or destroy the button
-        if (auto handler = m_on_click) {
-            handler(this);
-        }
+        return true;
     }
 
 } // namespace tavros::ui

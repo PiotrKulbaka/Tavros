@@ -91,7 +91,7 @@ namespace tavros::ui
     struct key_press_event_args
     {
         event_time_us timestamp{};
-        uint32        key_char = 0; // unicode
+        char32        key_char = 0; // unicode
     };
 
 } // namespace tavros::ui

@@ -18,9 +18,11 @@
 #include <tavros/renderer/text/text_layouter.hpp>
 #include <tavros/renderer/renderer/ui_renderer.hpp>
 
-#include <tavros/ui/root_view.hpp>
-#include <tavros/ui/linear_view.hpp>
+#include <tavros/ui/ui_root.hpp>
+#include <tavros/ui/layout/linear_layouter.hpp>
 #include <tavros/ui/static/label.hpp>
+#include <tavros/ui/static/separator.hpp>
+#include <tavros/ui/static/image_view.hpp>
 #include <tavros/ui/static/panel.hpp>
 #include <tavros/ui/button/button.hpp>
 #include <tavros/ui/button/checkbox.hpp>
@@ -40,149 +42,226 @@ constexpr uint32 k_msaa = 1;
 namespace fs = tavros::filesystem;
 namespace rhi = tavros::renderer::rhi;
 
+
+
 static tavros::core::logger logger("main");
-
-namespace tavros::ui
-{
-    struct file_tree_icons
-    {
-        tree_icon_id folder = 0;
-        tree_icon_id folder_open = 0;
-        tree_icon_id file = 0;
-    };
-
-    // path::string() on Windows uses the ANSI code page, so node strings are converted as UTF-8
-
-    inline std::string path_to_utf8(const std::filesystem::path& path)
-    {
-        const auto str = path.u8string();
-        return std::string(str.begin(), str.end());
-    }
-
-    inline std::filesystem::path path_from_utf8(const std::string& str)
-    {
-#if defined(__cpp_char8_t)
-        return std::filesystem::path(std::u8string(str.begin(), str.end()));
-#else
-        return std::filesystem::u8path(str);
-#endif
-    }
-
-    namespace detail
-    {
-        /// Case insensitive sort key for Latin and Cyrillic names
-        inline std::u32string sort_key(const std::filesystem::path& name)
-        {
-            auto key = name.u32string();
-            for (auto& c : key) {
-                if ((c >= U'A' && c <= U'Z') || (c >= 0x0410 && c <= 0x042F)) {
-                    c += 32;
-                } else if (c == 0x0401 || c == 0x0451) { // Ё sorts together with Е
-                    c = 0x0435;
-                }
-            }
-            return key;
-        }
-    } // namespace detail
-
-    /**
-     * @brief Replaces the children of the node with the contents of the directory stored in node.data.
-     * @details Reads one level only: subdirectories become expandable nodes without children.
-     *          Directories go first, both groups are sorted by name.
-     * @return false if the directory could not be read completely.
-     */
-    inline bool load_directory(tree_node& node, const file_tree_icons& icons)
-    {
-        namespace fs = std::filesystem;
-
-        struct entry_t
-        {
-            bool           is_file;
-            std::u32string key;
-            std::string    name;
-            std::string    path;
-        };
-
-        std::vector<entry_t> entries;
-        std::error_code      error;
-
-        // Non throwing iteration: access to some directories is denied
-        auto it = fs::directory_iterator(path_from_utf8(node.data), fs::directory_options::skip_permission_denied, error);
-
-        for (; !error && it != fs::directory_iterator(); it.increment(error)) {
-            std::error_code type_error;
-            const bool      is_directory = it->is_directory(type_error);
-
-            try {
-                const auto name = it->path().filename();
-                entries.push_back({!is_directory, detail::sort_key(name), path_to_utf8(name), path_to_utf8(it->path())});
-            } catch (const std::system_error&) {
-                // The name cannot be converted to Unicode, the entry is skipped
-            }
-        }
-
-        std::sort(entries.begin(), entries.end(), [](const entry_t& a, const entry_t& b) {
-            return std::tie(a.is_file, a.key, a.name) < std::tie(b.is_file, b.key, b.name);
-        });
-
-        node.clear_children();
-
-        for (auto& entry : entries) {
-            auto& child = node.add_child(std::move(entry.name), entry.is_file ? icons.file : icons.folder);
-            child.data = std::move(entry.path);
-
-            if (!entry.is_file) {
-                child.expanded_icon = icons.folder_open;
-                child.set_expandable(true);
-            }
-        }
-
-        // An empty directory has nothing to expand
-        if (entries.empty()) {
-            node.set_expanded(false);
-            node.set_expandable(false);
-        }
-
-        return !error;
-    }
-
-    /**
-     * @brief Clears the model and shows the directory as the only top level node, already expanded.
-     * @return false if the path is not a directory.
-     */
-    inline bool set_root_directory(tree_model& model, const std::filesystem::path& directory, const file_tree_icons& icons)
-    {
-        namespace fs = std::filesystem;
-
-        model.root().clear_children();
-
-        std::error_code error;
-        auto            path = fs::absolute(directory, error).lexically_normal();
-
-        if (error || !fs::is_directory(path, error)) {
-            return false;
-        }
-
-        // Drops the trailing separator, but keeps "C:\" and "/"
-        if (!path.has_filename() && path.has_relative_path()) {
-            path = path.parent_path();
-        }
-
-        const auto name = path.has_filename() ? path.filename() : path;
-
-        auto& node = model.root().add_child(path_to_utf8(name), icons.folder);
-        node.data = path_to_utf8(path);
-        node.expanded_icon = icons.folder_open;
-        node.set_expandable(true);
-        node.set_expanded(true);
-
-        load_directory(node, icons);
-        return true;
-    }
-} // namespace tavros::ui
+//
+// namespace tavros::ui
+//{
+//    struct file_tree_icons
+//    {
+//        tree_icon_id folder = 0;
+//        tree_icon_id folder_open = 0;
+//        tree_icon_id file = 0;
+//    };
+//
+//    // path::string() on Windows uses the ANSI code page, so node strings are converted as UTF-8
+//
+//    inline std::string path_to_utf8(const std::filesystem::path& path)
+//    {
+//        const auto str = path.u8string();
+//        return std::string(str.begin(), str.end());
+//    }
+//
+//    inline std::filesystem::path path_from_utf8(const std::string& str)
+//    {
+// #if defined(__cpp_char8_t)
+//        return std::filesystem::path(std::u8string(str.begin(), str.end()));
+// #else
+//        return std::filesystem::u8path(str);
+// #endif
+//    }
+//
+//    namespace detail
+//    {
+//        /// Case insensitive sort key for Latin and Cyrillic names
+//        inline std::u32string sort_key(const std::filesystem::path& name)
+//        {
+//            auto key = name.u32string();
+//            for (auto& c : key) {
+//                if ((c >= U'A' && c <= U'Z') || (c >= 0x0410 && c <= 0x042F)) {
+//                    c += 32;
+//                } else if (c == 0x0401 || c == 0x0451) { // Ё sorts together with Е
+//                    c = 0x0435;
+//                }
+//            }
+//            return key;
+//        }
+//    } // namespace detail
+//
+//    /**
+//     * @brief Replaces the children of the node with the contents of the directory stored in node.data.
+//     * @details Reads one level only: subdirectories become expandable nodes without children.
+//     *          Directories go first, both groups are sorted by name.
+//     * @return false if the directory could not be read completely.
+//     */
+//    inline bool load_directory(tree_node& node, const file_tree_icons& icons)
+//    {
+//        namespace fs = std::filesystem;
+//
+//        struct entry_t
+//        {
+//            bool           is_file;
+//            std::u32string key;
+//            std::string    name;
+//            std::string    path;
+//        };
+//
+//        std::vector<entry_t> entries;
+//        std::error_code      error;
+//
+//        // Non throwing iteration: access to some directories is denied
+//        auto it = fs::directory_iterator(path_from_utf8(node.data), fs::directory_options::skip_permission_denied, error);
+//
+//        for (; !error && it != fs::directory_iterator(); it.increment(error)) {
+//            std::error_code type_error;
+//            const bool      is_directory = it->is_directory(type_error);
+//
+//            try {
+//                const auto name = it->path().filename();
+//                entries.push_back({!is_directory, detail::sort_key(name), path_to_utf8(name), path_to_utf8(it->path())});
+//            } catch (const std::system_error&) {
+//                // The name cannot be converted to Unicode, the entry is skipped
+//            }
+//        }
+//
+//        std::sort(entries.begin(), entries.end(), [](const entry_t& a, const entry_t& b) {
+//            return std::tie(a.is_file, a.key, a.name) < std::tie(b.is_file, b.key, b.name);
+//        });
+//
+//        node.clear_children();
+//
+//        for (auto& entry : entries) {
+//            auto& child = node.add_child(std::move(entry.name), entry.is_file ? icons.file : icons.folder);
+//            child.data = std::move(entry.path);
+//
+//            if (!entry.is_file) {
+//                child.expanded_icon = icons.folder_open;
+//                child.set_expandable(true);
+//            }
+//        }
+//
+//        // An empty directory has nothing to expand
+//        if (entries.empty()) {
+//            node.set_expanded(false);
+//            node.set_expandable(false);
+//        }
+//
+//        return !error;
+//    }
+//
+//    /**
+//     * @brief Clears the model and shows the directory as the only top level node, already expanded.
+//     * @return false if the path is not a directory.
+//     */
+//    inline bool set_root_directory(tree_model& model, const std::filesystem::path& directory, const file_tree_icons& icons)
+//    {
+//        namespace fs = std::filesystem;
+//
+//        model.root().clear_children();
+//
+//        std::error_code error;
+//        auto            path = fs::absolute(directory, error).lexically_normal();
+//
+//        if (error || !fs::is_directory(path, error)) {
+//            return false;
+//        }
+//
+//        // Drops the trailing separator, but keeps "C:\" and "/"
+//        if (!path.has_filename() && path.has_relative_path()) {
+//            path = path.parent_path();
+//        }
+//
+//        const auto name = path.has_filename() ? path.filename() : path;
+//
+//        auto& node = model.root().add_child(path_to_utf8(name), icons.folder);
+//        node.data = path_to_utf8(path);
+//        node.expanded_icon = icons.folder_open;
+//        node.set_expandable(true);
+//        node.set_expanded(true);
+//
+//        load_directory(node, icons);
+//        return true;
+//    }
+//} // namespace tavros::ui
 
 namespace tavros::renderer::dbg
 {
+    core::string generate_lorem_ipsum(size_t line_count)
+    {
+        static constexpr const char* words[] = {
+            "lorem", "ipsum", "dolor", "sit", "amet", "consectetur",
+            "adipiscing", "elit", "sed", "do", "eiusmod", "tempor",
+            "incididunt", "ut", "labore", "et", "dolore", "magna",
+            "aliqua", "enim", "ad", "minim", "veniam", "quis",
+            "nostrud", "exercitation", "ullamco", "laboris", "nisi",
+            "aliquip", "ex", "ea", "commodo", "consequat", "duis",
+            "aute", "irure", "in", "reprehenderit", "voluptate",
+            "velit", "esse", "cillum", "fugiat", "nulla", "pariatur",
+            "excepteur", "sint", "occaecat", "cupidatat", "non",
+            "proident", "sunt", "culpa", "qui", "officia", "deserunt",
+            "mollit", "anim", "id", "est", "laborum"
+        };
+
+        static constexpr const char* headings[] = {
+            "Introduction",
+            "Overview",
+            "The Beginning",
+            "Main Concepts",
+            "Development",
+            "Additional Information",
+            "Conclusion"
+        };
+
+        constexpr size_t word_count = sizeof(words) / sizeof(words[0]);
+        constexpr size_t heading_count = sizeof(headings) / sizeof(headings[0]);
+
+        core::string result;
+
+        size_t remaining = line_count;
+        size_t word_index = 0;
+        size_t heading_index = 0;
+
+        // Approximately 10 words per line.
+        constexpr size_t words_per_line = 10;
+
+        while (remaining > 0) {
+            // Add a heading before each paragraph.
+            if (!result.empty()) {
+                result += "\n\n";
+            }
+
+            result += headings[heading_index++ % heading_count];
+            result += "\n";
+
+            const size_t paragraph_lines = std::min<size_t>(remaining, 4);
+            const size_t paragraph_words = paragraph_lines * words_per_line;
+
+            for (size_t i = 0; i < paragraph_words; ++i) {
+                if (i > 0) {
+                    result += ' ';
+                }
+
+                const char* word = words[word_index++ % word_count];
+
+                // Capitalize the first word of the paragraph.
+                if (i == 0) {
+                    char first = static_cast<char>(word[0] - 'a' + 'A');
+                    result += first;
+                    result += word + 1;
+                } else {
+                    result += word;
+                }
+            }
+
+            result += '.';
+
+            remaining -= paragraph_lines;
+        }
+
+        return result;
+    }
+
     using vec3 = math::vec3;
     using col = math::color32;
 
@@ -1463,26 +1542,6 @@ namespace tavros::renderer::dbg
 
 } // namespace tavros::renderer::dbg
 
-tavros::ui::base_style get_button_style() noexcept
-{
-    return {
-        .background = {
-            .normal = 0xFF48403C,
-            .hovered = 0xFF554C47,
-            .pressed = 0xFF3B3431,
-            .disabled = 0xFF36312F
-        },
-        .border = {.normal = 0xFF625752, .hovered = 0xFF796C66, .pressed = 0xFF534A45, .disabled = 0xFF443E3B},
-        .outer_shadow = {.normal = 0x40000000, .hovered = 0x55000000, .pressed = 0x25000000, .disabled = 0x00000000},
-        .inner_shadow = {.normal = 0x18000000, .hovered = 0x10000000, .pressed = 0x50000000, .disabled = 0x00000000},
-        .inner_shadow_radius = 2.0f,
-        .inner_shadow_bias = 1.0f,
-        .outer_shadow_radius = 5.0f,
-        .outer_shadow_bias = 2.0f
-    };
-}
-
-
 #define TAV_FATAL_IF(expr, msg)      \
     do {                             \
         if ((expr)) {                \
@@ -1515,7 +1574,7 @@ public:
             tavros::core::shared_ptr<tavros::assets::asset_manager> m_am;
         };
 
-        tavros::ui::text_input_view::set_clipboard(tavros::system::make_clipboard());
+        // tavros::ui::text_input_view::set_clipboard(tavros::system::make_clipboard());
 
         auto loader = tavros::tef::loader(std::move(tavros::core::make_unique<tavros_engine_file_provider>(am)));
         auto config = loader.load("config.tef");
@@ -1629,13 +1688,13 @@ public:
         time_sec += delta_time_sec;
 
 
-        tavros::renderer::dbg::showcase_all(m_dbg_renderer, time_sec, m_checkbox1.is_checked());
+        tavros::renderer::dbg::showcase_all(m_dbg_renderer, time_sec, true);
 
-        m_axis_gizmo_view.set_view_rotation(tavros::math::mat3(m_free_cam.camera().view_matrix()));
+        //  m_axis_gizmo_view.set_view_rotation(tavros::math::mat3(m_free_cam.camera().view_matrix()));
 
-        m_drag_value_view_X.set_value(m_free_cam.pivot().x);
-        m_drag_value_view_Y.set_value(m_free_cam.pivot().y);
-        m_drag_value_view_Z.set_value(m_free_cam.pivot().z);
+        /* m_drag_value_view_X.set_value(m_free_cam.pivot().x);
+         m_drag_value_view_Y.set_value(m_free_cam.pivot().y);
+         m_drag_value_view_Z.set_value(m_free_cam.pivot().z);*/
 
         m_renderer->begin_frame(time_us.count());
         m_renderer->add_data(tavros::renderer::fd_camera{m_free_cam.camera()});
@@ -1652,26 +1711,38 @@ public:
         // draw_world_axis({m_input_manager.window_size().width - 120.0f, 120.0f}, 90.0f);
 
 
-        tavros::core::long_string lb_text;
-        const auto                cam_pos = m_free_cam.camera().position();
-        lb_text.fprint("Frame number: {}\nMouse pos: x={:.1f}   y={:.1f}\nCamera position: x={:.3f}   y={:.3f}   z={:.3f}", m_frame_number, m_input_manager.mouse_pos().x, m_input_manager.mouse_pos().y, cam_pos.x, cam_pos.y, cam_pos.z);
+        static float  fps_timer = 0.0f;
+        static uint32 fps_frames = 0;
+        static uint32 fps = 0;
 
+        fps_timer += delta_time_sec;
+        ++fps_frames;
 
-        m_label.set_text(lb_text);
-        m_label.set_text_color(rainbow_color(time_sec));
-        m_label.set_outline_color(inv_color(rainbow_color(time_sec)));
-
-        if (static_cast<int32>(time_sec) % 10 < 5) {
-            m_label.set_font_size(18.0f);
-            m_label.set_text("Пример текста размером 18 pt.\nВторая строка для сравнения.");
-        } else {
-            m_label.set_font_size(24.0f);
-            m_label.set_text("Пример текста размером 24 pt.\nВторая строка для сравнения.");
+        if (fps_timer >= 1.0f) {
+            fps = fps_frames;
+            fps_frames = 0;
+            fps_timer = 0.0f;
         }
 
+
+        tavros::core::long_string lb_text;
+        const auto                cam_pos = m_free_cam.camera().position();
+        lb_text.fprint("Frame number: {}\nFPS: {}\nMouse pos: x={:.1f}   y={:.1f}\nCamera position: x={:.3f}   y={:.3f}   z={:.3f}", m_frame_number, fps, m_input_manager.mouse_pos().x, m_input_manager.mouse_pos().y, cam_pos.x, cam_pos.y, cam_pos.z);
+
+
+        m_label1.set_text(lb_text);
+        m_label1.set_font_color(rainbow_color(time_sec));
+
+        // if (static_cast<int32>(time_sec) % 10 < 5) {
+        //     m_label1.set_font_size(18.0f);
+        //     m_label1.set_text("Пример текста размером 18 pt.\nВторая строка для сравнения.");
+        // } else {
+        //     m_label1.set_font_size(24.0f);
+        //     m_label1.set_text("Пример текста размером 24 pt.\nВторая строка для сравнения.");
+        // }
+
         m_ui->layout({0.0f, 0.0f, static_cast<float>(m_input_manager.window_size().width), static_cast<float>(m_input_manager.window_size().height)});
-        m_ui->update(delta_time_sec);
-        m_ui->draw();
+        m_ui->draw(delta_time_sec);
 
         m_renderer->end_frame();
 
@@ -1719,163 +1790,227 @@ private:
         m_world_grid_pipeline = rm->load_material("mt.world_grid");
         rm->set_material_load_params({}, 1, rhi::pixel_format::none);
 
-        m_ui = tavros::core::make_unique<tavros::ui::root_view>(m_renderer);
-        m_ui->set_root(&m_root_view);
+        m_ui = tavros::core::make_unique<tavros::ui::ui_root>(m_renderer);
+        m_ui->set_root(&m_root_panel);
         m_ui->set_dpi(dpi());
-        m_root_view.set_padding({16.0f});
-        m_root_view.set_content_orientation(tavros::ui::content_orient::vertical);
-        m_horiz_view.set_content_orientation(tavros::ui::content_orient::horizontal);
+        m_root_panel.set_padding({16.0f});
+
+        m_root_panel.add_child(&m_label1);
+        m_root_panel.add_child(&m_label2);
+        m_root_panel.add_child(&m_button1);
+        m_root_panel.add_child(&m_checkbox1);
+        m_root_panel.add_child(&m_checkbox2);
+        m_root_panel.add_child(&m_checkbox3);
+        m_root_panel.add_child(&m_separator);
+        m_root_panel.add_child(&m_radio_button1);
+        m_root_panel.add_child(&m_radio_button2);
+        m_root_panel.add_child(&m_radio_button3);
+        m_root_panel.add_child(&m_radio_button4);
+        m_root_panel.add_child(&m_radio_button5);
+        m_root_panel.add_child(&m_image_view);
+        m_root_panel.add_child(&m_text_input1);
+        m_root_panel.add_child(&m_text_input2);
 
 
-        m_root_view.insert_last_child(&m_axis_gizmo_view);
-        m_root_view.insert_last_child(&m_button1);
-        m_root_view.insert_last_child(&m_checkbox1);
-        m_root_view.insert_last_child(&m_splitter_view);
-        m_root_view.add_child(&m_label);
-        m_root_view.insert_last_child(&m_horiz_view);
-        // m_root_view.insert_last_child(&m_panel1);
+        m_text_input1.set_columns(80);
+        m_text_input1.set_rows(12);
+        m_text_input1.set_text(tavros::renderer::dbg::generate_lorem_ipsum(100));
 
-        m_horiz_view.set_margin({10, 10, 10, 10});
-
-        m_splitter_view.add_child(&m_vert_view);
-        m_vert_view.set_padding({16.0f});
-        m_vert_view.set_content_orientation(tavros::ui::content_orient::vertical);
-        m_vert_view.add_child(&m_radio_button1);
-        m_vert_view.add_child(&m_radio_button2);
-        m_vert_view.add_child(&m_radio_button3);
-        m_vert_view.add_child(&m_text_input_view);
-        m_vert_view.add_child(&m_drag_value_view_X);
-        m_vert_view.add_child(&m_drag_value_view_Y);
-        m_vert_view.add_child(&m_drag_value_view_Z);
-        m_vert_view.add_child(&m_tree_view);
+        auto checkbox_toggled = [](tavros::ui::checkbox& cb) {
+            logger.debug("{} is toggled to {}", cb.name(), cb.is_checked());
+        };
+        m_checkbox1.set_on_toggled(checkbox_toggled);
+        m_checkbox2.set_on_toggled(checkbox_toggled);
+        m_checkbox3.set_on_toggled(checkbox_toggled);
 
 
-        m_radio_button1.set_checked(true); // после добавления в родителя
-
-        auto on_select = [](tavros::ui::view* rb) { /* rb->text() */ };
-        m_radio_button1.set_on_select(on_select);
-        m_radio_button2.set_on_select(on_select);
-        m_radio_button3.set_on_select(on_select);
-        m_radio_button1.set_padding({0.0f, 8.0f});
-        m_radio_button2.set_padding({10.0f, 8.0f});
-        m_radio_button3.set_padding({0.0f, 8.0f});
-
-
-        m_text_input_view.set_placeholder("Плейсхолдер");
-        m_text_input_view.set_clickable(true);
-        m_text_input_view.set_on_change([](tavros::ui::text_input_view*, tavros::core::string_view value) {
-        });
-        m_text_input_view.set_on_submit([](tavros::ui::text_input_view*, tavros::core::string_view value) {
-        });
-        m_text_input_view.set_padding({8});
-
-
-        m_label.set_font("fnt.roboto_medium");
-        m_label.set_font_size(12.0f);
-        m_label.set_margin(16.0f);
-        m_label.set_padding({8.0f});
-        m_label.set_horizontal_alignment(tavros::ui::h_align::right);
-        m_label.set_word_wrap_enabled(true);
-        // m_label.set_size({150000.0f, 0});
-
-        m_panel1.set_min_size({100, 200});
-
-        m_button1.set_size({320, 80});
-        m_button1.set_on_click([](tavros::ui::view* v) {
-            if (auto* btn = v->as_button()) {
-                btn->set_text("Click me again!");
+        auto radio_button_checked = [&](tavros::ui::radio_button& rb) {
+            logger.debug("{} is changed to {}", rb.name(), rb.is_checked());
+            if (rb.name().find("1") != tavros::core::string_view::npos) {
+                m_image_view.set_scale_mode(tavros::ui::image_scale_mode::scale);
+            } else if (rb.name().find("2") != tavros::core::string_view::npos) {
+                m_image_view.set_scale_mode(tavros::ui::image_scale_mode::fit);
+            } else if (rb.name().find("3") != tavros::core::string_view::npos) {
+                m_image_view.set_scale_mode(tavros::ui::image_scale_mode::fill);
+            } else if (rb.name().find("4") != tavros::core::string_view::npos) {
+                m_image_view.set_tint(rainbow_color(time_sec));
+            } else if (rb.name().find("5") != tavros::core::string_view::npos) {
+                m_image_view.set_scale_mode(tavros::ui::image_scale_mode::fill);
             }
-            ::logger.info("The BUTTON was clicked!");
-        });
-        m_button1.set_style_metrics_enabled(false);
-        m_button1.set_text("Hello button!");
-        m_button1.set_border(2);
-        m_button1.set_border_radius(8);
-        m_button1.set_font_size(12.0f);
-        m_button1.set_style(get_button_style());
-        m_button1.set_focusable(true);
+        };
+        m_radio_button1.set_on_checked(radio_button_checked);
+        m_radio_button2.set_on_checked(radio_button_checked);
+        m_radio_button3.set_on_checked(radio_button_checked);
+        m_radio_button4.set_on_checked(radio_button_checked);
+        m_radio_button5.set_on_checked(radio_button_checked);
 
+        m_label1.set_horizontal_alignment(tavros::ui::h_alignment::center);
+        m_label1.set_vertical_alignment(tavros::ui::v_alignment::bottom);
+        m_label1.set_text_alignment(tavros::ui::text_align::right);
+        m_label1.set_padding(18.0f);
+        m_label1.set_margin(25.0f);
+        // m_label1.set_size({220.0f, 100.0f});
 
-        m_checkbox1.set_text("Показывать сетку");
-        m_checkbox1.set_checked(true); // on_change не вызывает
-        m_checkbox1.set_on_change([](tavros::ui::view*, bool checked) { /* ... */ });
+        m_label2.set_horizontal_alignment(tavros::ui::h_alignment::right);
+        m_label2.set_vertical_alignment(tavros::ui::v_alignment::bottom);
+        m_label2.set_padding(12.0f);
+        m_label2.set_margin(25.0f);
 
-        m_cam_animator.set_on_update([this](const tavros::math::quat& q) {
-            m_free_cam.set_orientation(q);
-        });
-        m_axis_gizmo_view.set_on_axis_click([this](tavros::ui::axis_gizmo_view*, tavros::ui::gizmo_axis axis) {
-            m_cam_animator.start(
-                m_free_cam.camera().orientation(),
-                axis_view_orientation(axis),
-                0.35f
-            );
-        });
-        m_axis_gizmo_view.set_on_orbit([this](tavros::ui::axis_gizmo_view*, tavros::math::vec2 delta) {
-            m_cam_animator.stop();
-            m_free_cam.rotate(delta);
-        });
-        m_axis_gizmo_view.set_horizontal_alignment(tavros::ui::h_align::right);
-        m_axis_gizmo_view.set_size({240, 240});
-
-
-        m_drag_value_view_X.set_label("X");
-        m_drag_value_view_X.set_label_color(tavros::math::color32(0xFF533AA7));
-        m_drag_value_view_X.set_speed(0.01);  // единиц на пиксель
-        m_drag_value_view_X.set_step(0.1);
-        m_drag_value_view_X.set_precision(2); // 0 для целых
-        m_drag_value_view_X.set_on_change([this](tavros::ui::drag_value_view*, double v) {
-            auto p = m_free_cam.pivot();
-            m_free_cam.set_pivot(tavros::math::vec3(v, p.y, p.z));
-        });
-
-        m_drag_value_view_Y.set_label("Y");
-        m_drag_value_view_Y.set_label_color(tavros::math::color32(0xFF23B06B));
-        m_drag_value_view_Y.set_speed(0.01);  // единиц на пиксель
-        m_drag_value_view_Y.set_step(0.1);
-        m_drag_value_view_Y.set_precision(2); // 0 для целых
-        m_drag_value_view_Y.set_on_change([this](tavros::ui::drag_value_view*, double v) {
-            auto p = m_free_cam.pivot();
-            m_free_cam.set_pivot(tavros::math::vec3(p.x, v, p.z));
-        });
-
-        m_drag_value_view_Z.set_label("Z");
-        m_drag_value_view_Z.set_label_color(tavros::math::color32(0xFFBE833A));
-        m_drag_value_view_Z.set_speed(0.01);  // единиц на пиксель
-        m_drag_value_view_Z.set_step(0.1);
-        m_drag_value_view_Z.set_precision(2); // 0 для целых
-        m_drag_value_view_Z.set_on_change([this](tavros::ui::drag_value_view*, double v) {
-            auto p = m_free_cam.pivot();
-            m_free_cam.set_pivot(tavros::math::vec3(p.x, p.y, v));
+        m_button1.label().set_text("Hello World!");
+        m_button1.set_on_click([&](tavros::ui::button& b) {
+            logger.debug("Button {} is clicked.", b.name());
+            m_image_view.set_image(m_ui_texture2->gpu_texture(), {381, 955}, {124, 56});
+            m_image_view.set_size({200, 0});
         });
 
 
-        enum : tavros::ui::tree_icon_id
-        {
-            icon_folder = 1,
-            icon_folder_open,
-            icon_file
-        }; // 0: без иконки
+        m_root_panel.set_layouter(tavros::core::make_unique<tavros::ui::linear_layouter>());
 
-        m_tree_view.set_icon(icon_folder, "tex.icon-folder-closed"); // загрузится в resolve
-        m_tree_view.set_icon(icon_folder_open, "tex.icon-folder-open");
-        m_tree_view.set_icon(icon_file, "tex.icon-file");
+        //// m_root_view.insert_last_child(&m_axis_gizmo_view);
+        //// m_root_view.insert_last_child(&m_button1);
+        // //  m_root_view.insert_last_child(&m_checkbox1);
+        // //  m_root_view.insert_last_child(&m_splitter_view);
+        // m_root_view.add_child(&m_label);
+        // m_root_view.insert_last_child(&m_horiz_view);
+        // // m_root_view.insert_last_child(&m_panel1);
 
-        auto& src = m_tree_view.model().root();
-        src.expanded_icon = icon_folder_open;
+        // m_horiz_view.set_margin({10, 10, 10, 10});
 
-        const tavros::ui::file_tree_icons icons{icon_folder, icon_folder_open, icon_file};
+        // // m_splitter_view.add_child(&m_vert_view);
+        // m_vert_view.set_padding({16.0f});
+        // m_vert_view.set_content_orientation(tavros::ui::content_orient::vertical);
+        // //  m_vert_view.add_child(&m_radio_button1);
+        // // m_vert_view.add_child(&m_radio_button2);
+        // // m_vert_view.add_child(&m_radio_button3);
+        // // m_vert_view.add_child(&m_text_input_view);
+        // // m_vert_view.add_child(&m_drag_value_view_X);
+        // // m_vert_view.add_child(&m_drag_value_view_Y);
+        // // m_vert_view.add_child(&m_drag_value_view_Z);
+        // // m_vert_view.add_child(&m_tree_view);
 
-        set_root_directory(m_tree_view.model(), "C:\\Users\\Piotr\\Desktop\\Tavros", icons);
 
-        m_tree_view.set_on_select([](tavros::ui::tree_view*, tavros::ui::tree_node& node) { /* node.text, node.data */ });
-        m_tree_view.set_on_activate([](tavros::ui::tree_view*, tavros::ui::tree_node& node) { /* открыть файл */ });
+        // m_radio_button1.set_checked(true); // после добавления в родителя
+
+        // auto on_select = [](tavros::ui::view* rb) { /* rb->text() */ };
+        // m_radio_button1.set_on_select(on_select);
+        // m_radio_button2.set_on_select(on_select);
+        // m_radio_button3.set_on_select(on_select);
+        // m_radio_button1.set_padding({0.0f, 8.0f});
+        // m_radio_button2.set_padding({10.0f, 8.0f});
+        // m_radio_button3.set_padding({0.0f, 8.0f});
 
 
-        m_splitter_view.set_first_size(220); // дерево: 220pt
-        m_splitter_view.set_min_sizes(120, 300);
+        // m_text_input_view.set_placeholder("Плейсхолдер");
+        // m_text_input_view.set_on_change([](tavros::ui::text_input_view*, tavros::core::string_view value) {
+        // });
+        // m_text_input_view.set_on_submit([](tavros::ui::text_input_view*, tavros::core::string_view value) {
+        // });
+        // m_text_input_view.set_padding({8});
 
-        m_splitter_view.set_second_size(260); // инспектор: 260pt
-        m_splitter_view.set_min_sizes(200, 180);
+
+        // m_label.set_font_family("fnt.roboto_medium");
+        // m_label.set_font_size(12.0f);
+        // m_label.set_margin(16.0f);
+        // m_label.set_padding({8.0f});
+        // m_label.set_horizontal_alignment(tavros::ui::h_alignment::right);
+        // m_label.set_word_wrap(true);
+        // // m_label.set_size({150000.0f, 0});
+
+        // m_panel1.set_min_size({100, 200});
+
+        // m_button1.set_size({320, 80});
+        // m_button1.set_on_click([](tavros::ui::view* v) {
+        //     if (auto* btn = v->as_button()) {
+        //         btn->set_text("Click me again!");
+        //     }
+        //     ::logger.info("The BUTTON was clicked!");
+        // });
+        // m_button1.set_style_metrics_enabled(false);
+        // m_button1.set_text("Hello button!");
+        // m_button1.set_border(2);
+        // m_button1.set_font_size(12.0f);
+
+
+        // m_checkbox1.set_text("Показывать сетку");
+        // m_checkbox1.set_checked(true); // on_change не вызывает
+        // m_checkbox1.set_on_change([](tavros::ui::view*, bool checked) { /* ... */ });
+
+        // m_cam_animator.set_on_update([this](const tavros::math::quat& q) {
+        //     m_free_cam.set_orientation(q);
+        // });
+        // m_axis_gizmo_view.set_on_axis_click([this](tavros::ui::axis_gizmo_view*, tavros::ui::gizmo_axis axis) {
+        //     m_cam_animator.start(
+        //         m_free_cam.camera().orientation(),
+        //         axis_view_orientation(axis),
+        //         0.35f
+        //     );
+        // });
+        // m_axis_gizmo_view.set_on_orbit([this](tavros::ui::axis_gizmo_view*, tavros::math::vec2 delta) {
+        //     m_cam_animator.stop();
+        //     m_free_cam.rotate(delta);
+        // });
+        // m_axis_gizmo_view.set_horizontal_alignment(tavros::ui::h_alignment::right);
+        // m_axis_gizmo_view.set_size({240, 240});
+
+
+        // m_drag_value_view_X.set_label("X");
+        // m_drag_value_view_X.set_label_color(tavros::math::color32(0xFF533AA7));
+        // m_drag_value_view_X.set_speed(0.01);  // единиц на пиксель
+        // m_drag_value_view_X.set_step(0.1);
+        // m_drag_value_view_X.set_precision(2); // 0 для целых
+        // m_drag_value_view_X.set_on_change([this](tavros::ui::drag_value_view*, double v) {
+        //     auto p = m_free_cam.pivot();
+        //     m_free_cam.set_pivot(tavros::math::vec3(v, p.y, p.z));
+        // });
+
+        // m_drag_value_view_Y.set_label("Y");
+        // m_drag_value_view_Y.set_label_color(tavros::math::color32(0xFF23B06B));
+        // m_drag_value_view_Y.set_speed(0.01);  // единиц на пиксель
+        // m_drag_value_view_Y.set_step(0.1);
+        // m_drag_value_view_Y.set_precision(2); // 0 для целых
+        // m_drag_value_view_Y.set_on_change([this](tavros::ui::drag_value_view*, double v) {
+        //     auto p = m_free_cam.pivot();
+        //     m_free_cam.set_pivot(tavros::math::vec3(p.x, v, p.z));
+        // });
+
+        // m_drag_value_view_Z.set_label("Z");
+        // m_drag_value_view_Z.set_label_color(tavros::math::color32(0xFFBE833A));
+        // m_drag_value_view_Z.set_speed(0.01);  // единиц на пиксель
+        // m_drag_value_view_Z.set_step(0.1);
+        // m_drag_value_view_Z.set_precision(2); // 0 для целых
+        // m_drag_value_view_Z.set_on_change([this](tavros::ui::drag_value_view*, double v) {
+        //     auto p = m_free_cam.pivot();
+        //     m_free_cam.set_pivot(tavros::math::vec3(p.x, p.y, v));
+        // });
+
+
+        // enum : tavros::ui::tree_icon_id
+        // {
+        //     icon_folder = 1,
+        //     icon_folder_open,
+        //     icon_file
+        // }; // 0: без иконки
+
+        // m_tree_view.set_icon(icon_folder, "tex.icon-folder-closed"); // загрузится в resolve
+        // m_tree_view.set_icon(icon_folder_open, "tex.icon-folder-open");
+        // m_tree_view.set_icon(icon_file, "tex.icon-file");
+
+        // auto& src = m_tree_view.model().root();
+        // src.expanded_icon = icon_folder_open;
+
+        // const tavros::ui::file_tree_icons icons{icon_folder, icon_folder_open, icon_file};
+
+        // set_root_directory(m_tree_view.model(), "C:\\Users\\Piotr\\Desktop\\Tavros", icons);
+
+        // m_tree_view.set_on_select([](tavros::ui::tree_view*, tavros::ui::tree_node& node) { /* node.text, node.data */ });
+        // m_tree_view.set_on_activate([](tavros::ui::tree_view*, tavros::ui::tree_node& node) { /* открыть файл */ });
+
+
+        // m_splitter_view.set_first_size(220); // дерево: 220pt
+        // m_splitter_view.set_min_sizes(120, 300);
+
+        // m_splitter_view.set_second_size(260); // инспектор: 260pt
+        // m_splitter_view.set_min_sizes(200, 180);
     }
 
     // ==================================================================
@@ -1923,19 +2058,19 @@ private:
         }
 
         if (m_input_manager.is_key_just_pressed(tavros::input::keyboard_key::k_2)) {
-            m_label.set_font("fnt.droid_sans");
+            m_label1.set_font_family("fnt.droid_sans");
         }
 
         if (m_input_manager.is_key_just_pressed(tavros::input::keyboard_key::k_3)) {
-            m_label.set_font("fnt.home_video");
+            m_label1.set_font_family("fnt.home_video");
         }
 
         if (m_input_manager.is_key_just_pressed(tavros::input::keyboard_key::k_4)) {
-            m_label.set_font("fnt.noto_sans_regular");
+            m_label1.set_font_family("fnt.noto_sans_regular");
         }
 
         if (m_input_manager.is_key_just_pressed(tavros::input::keyboard_key::k_5)) {
-            m_label.set_font("fnt.roboto_medium");
+            m_label1.set_font_family("fnt.roboto_medium");
         }
     }
 
@@ -2041,25 +2176,45 @@ private:
     //
     uint64 m_frame_number = 0;
 
-    tavros::core::unique_ptr<tavros::ui::root_view> m_ui;
+    tavros::core::unique_ptr<tavros::ui::ui_root> m_ui;
 
-    tavros::ui::linear_view       m_root_view = tavros::ui::linear_view("root_view");
-    tavros::ui::linear_view       m_vert_view = tavros::ui::linear_view("vert_view");
-    tavros::ui::linear_view       m_horiz_view = tavros::ui::linear_view("horiz_view");
-    tavros::ui::label_view        m_label = tavros::ui::label_view("label");
-    tavros::ui::panel_view        m_panel1 = tavros::ui::panel_view("panel1");
-    tavros::ui::button_view       m_button1 = tavros::ui::button_view("MyButton1");
-    tavros::ui::checkbox_view     m_checkbox1 = tavros::ui::checkbox_view("MyCheckbox1");
-    tavros::ui::radio_button_view m_radio_button1 = tavros::ui::radio_button_view("RadioButton1");
-    tavros::ui::radio_button_view m_radio_button2 = tavros::ui::radio_button_view("RadioButton2");
-    tavros::ui::radio_button_view m_radio_button3 = tavros::ui::radio_button_view("RadioButton3");
-    tavros::ui::axis_gizmo_view   m_axis_gizmo_view = tavros::ui::axis_gizmo_view("AxisGizmoView");
-    tavros::ui::text_input_view   m_text_input_view = tavros::ui::text_input_view("MyTextInput1");
-    tavros::ui::drag_value_view   m_drag_value_view_X = tavros::ui::drag_value_view("MyDragValueX");
-    tavros::ui::drag_value_view   m_drag_value_view_Y = tavros::ui::drag_value_view("MyDragValueY");
-    tavros::ui::drag_value_view   m_drag_value_view_Z = tavros::ui::drag_value_view("MyDragValueZ");
-    tavros::ui::tree_view         m_tree_view = tavros::ui::tree_view("MyTreeView");
-    tavros::ui::splitter_view     m_splitter_view = tavros::ui::splitter_view("MySplitterView");
+    tavros::ui::panel        m_root_panel = tavros::ui::panel("root_panel");
+    tavros::ui::label        m_label1 = tavros::ui::label("label1");
+    tavros::ui::label        m_label2 = tavros::ui::label("label2");
+    tavros::ui::button       m_button1 = tavros::ui::button("Button");
+    tavros::ui::checkbox     m_checkbox1 = tavros::ui::checkbox("Checkbox 1");
+    tavros::ui::checkbox     m_checkbox2 = tavros::ui::checkbox("Checkbox 2");
+    tavros::ui::checkbox     m_checkbox3 = tavros::ui::checkbox("Checkbox 3");
+    tavros::ui::radio_button m_radio_button1 = tavros::ui::radio_button("RadioButton1");
+    tavros::ui::radio_button m_radio_button2 = tavros::ui::radio_button("RadioButton2");
+    tavros::ui::radio_button m_radio_button3 = tavros::ui::radio_button("RadioButton3");
+    tavros::ui::radio_button m_radio_button4 = tavros::ui::radio_button("RadioButton4");
+    tavros::ui::radio_button m_radio_button5 = tavros::ui::radio_button("RadioButton5");
+    tavros::ui::separator    m_separator = tavros::ui::separator("Separator1");
+    tavros::ui::image_view   m_image_view = tavros::ui::image_view("ImageView1");
+    tavros::ui::text_input   m_text_input1 = tavros::ui::text_input("TextInput1");
+    tavros::ui::text_input   m_text_input2 = tavros::ui::text_input("TextInput2");
+
+
+    // tavros::ui::button m_but1 = tavros::ui::button("MyButton1");
+
+    // tavros::ui::linear_view m_root_view = tavros::ui::linear_view("root_view");
+    // tavros::ui::linear_view m_vert_view = tavros::ui::linear_view("vert_view");
+    // tavros::ui::linear_view m_horiz_view = tavros::ui::linear_view("horiz_view");
+
+    // tavros::ui::panel_view        m_panel1 = tavros::ui::panel_view("panel1");
+    // tavros::ui::button m_button1 = tavros::ui::button("MyButton1");
+    //  tavros::ui::checkbox_view     m_checkbox1 = tavros::ui::checkbox_view("MyCheckbox1");
+    //  tavros::ui::radio_button_view m_radio_button1 = tavros::ui::radio_button_view("RadioButton1");
+    //  tavros::ui::radio_button_view m_radio_button2 = tavros::ui::radio_button_view("RadioButton2");
+    //  tavros::ui::radio_button_view m_radio_button3 = tavros::ui::radio_button_view("RadioButton3");
+    // tavros::ui::axis_gizmo_view m_axis_gizmo_view = tavros::ui::axis_gizmo_view("AxisGizmoView");
+    //  tavros::ui::text_input_view   m_text_input_view = tavros::ui::text_input_view("MyTextInput1");
+    //  tavros::ui::drag_value_view   m_drag_value_view_X = tavros::ui::drag_value_view("MyDragValueX");
+    //  tavros::ui::drag_value_view   m_drag_value_view_Y = tavros::ui::drag_value_view("MyDragValueY");
+    //  tavros::ui::drag_value_view   m_drag_value_view_Z = tavros::ui::drag_value_view("MyDragValueZ");
+    //  tavros::ui::tree_view         m_tree_view = tavros::ui::tree_view("MyTreeView");
+    //  tavros::ui::splitter_view     m_splitter_view = tavros::ui::splitter_view("MySplitterView");
 
     tavros::renderer::dbg::rotation_animator m_cam_animator;
 

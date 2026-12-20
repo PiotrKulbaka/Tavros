@@ -2,13 +2,12 @@
 
 #include <tavros/core/debug/assert.hpp>
 
-namespace
-{
-    constexpr char32 k_replacement = 0xFFFD;
-}
-
 namespace tavros::core
 {
+    namespace
+    {
+        constexpr char32 k_replacement = 0xFFFD;
+    }
 
     char32 extract_utf8_codepoint(const char* text, const char* end, const char** out) noexcept
     {
@@ -223,6 +222,82 @@ namespace tavros::core
         default:
             return false;
         }
+    }
+
+    bool is_unicode_valid(char32 c) noexcept
+    {
+        return c <= 0x10FFFF && !(c >= 0xD800 && c <= 0xDFFF);
+    }
+
+    bool is_unicode_control(char32 c) noexcept
+    {
+        return c < 32 || (c >= 127 && c < 160);
+    }
+
+    void append_utf8_to_utf32(string_view str, vector<char32>& out)
+    {
+        out.reserve(out.size() + str.length());
+
+        const char* it = str.data();
+        const char* end = it + str.length();
+
+        char32 cp = 0;
+        while (0 != (cp = extract_utf8_codepoint(it, end, &it))) {
+            out.push_back(cp);
+        }
+    }
+
+    void append_utf32_to_utf8(buffer_view<char32> chars, string& out)
+    {
+        for (size_t i = 0; i < chars.size(); ++i) {
+            char        buffer[4];
+            const char* end = encode_utf8_codepoint(chars[i], buffer);
+
+            for (const char* p = buffer; p < end; ++p) {
+                out.push_back(*p);
+            }
+        }
+    }
+
+    bool is_utf8_continuation(char c) noexcept
+    {
+        return (static_cast<unsigned char>(c) & 0xC0) == 0x80;
+    }
+
+    size_t utf8_byte_offset_to_codepoint_index(string_view s, size_t byte_offset) noexcept
+    {
+        if (byte_offset > s.size()) {
+            byte_offset = s.size();
+        }
+
+        size_t index = 0;
+        for (size_t i = 0; i < byte_offset; ++i) {
+            if (!is_utf8_continuation(s[i])) {
+                ++index;
+            }
+        }
+
+        // byte_offset is inside a sequence: its lead byte was already counted.
+        if (byte_offset < s.size() && is_utf8_continuation(s[byte_offset])) {
+            --index;
+        }
+
+        return index;
+    }
+
+    size_t utf8_codepoint_index_to_byte_offset(string_view s, size_t codepoint_index) noexcept
+    {
+        size_t pos = 0;
+
+        while (codepoint_index > 0 && pos < s.size()) {
+            ++pos;
+            while (pos < s.size() && is_utf8_continuation(s[pos])) {
+                ++pos;
+            }
+            --codepoint_index;
+        }
+
+        return pos;
     }
 
 } // namespace tavros::core

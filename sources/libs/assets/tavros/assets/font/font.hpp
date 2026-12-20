@@ -73,6 +73,9 @@ namespace tavros::assets
 
             /// Additional space between lines. Usually positive.
             float line_gap_y = 0.0f;
+
+            /// Maximum glyph width.
+            float max_glyph_width = 0.0f;
         };
 
     public:

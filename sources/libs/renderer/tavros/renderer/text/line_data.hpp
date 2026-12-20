@@ -31,6 +31,32 @@ namespace tavros::renderer
 
         /// Line width excluding trailing whitespace (sum of step_x).
         float width = 0.0f;
+
+        /// Left edge of the line (after alignment).
+        float x = 0.0f;
+
+        /// Y of the baseline
+        float baseline = 0.0f;
+
+        float top() const noexcept
+        {
+            return baseline - math::abs(ascent_y);
+        }
+
+        float bottom() const noexcept
+        {
+            return baseline + math::abs(descent_y);
+        }
+
+        float right() const noexcept
+        {
+            return x + width;
+        }
+
+        geometry::aabb2 box() const noexcept
+        {
+            return {x, top(), right(), bottom()};
+        }
     };
 
 } // namespace tavros::renderer
