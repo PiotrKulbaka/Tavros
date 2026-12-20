@@ -34,9 +34,8 @@ namespace tavros::ui
         }
     } // namespace
 
-    label::label(core::string_view name)
-        : widget(name)
-        , m_font_family("Default")
+    label::label()
+        : m_font_family("Default")
         , m_font_size(12.0f)
         , m_font_color(math::colors::k_white)
         , m_text_align(text_align::left)
@@ -50,7 +49,7 @@ namespace tavros::ui
         , m_text_style()
         , m_text()
     {
-        m_edit.set_text(name);
+        m_edit.set_text("Label");
         m_text.set_text_align(m_text_align);
     }
 
@@ -206,7 +205,7 @@ namespace tavros::ui
 
         const auto origin = text_origin();
 
-        const auto bb = border_box();
+        const auto bb = bounds();
         ctx.ui_renderer().push_scissor_rect(bb);
         ctx.painter().draw_text(glyphs(), lines(), origin, bb);
         ctx.ui_renderer().pop_scissor_rect();

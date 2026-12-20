@@ -23,9 +23,8 @@ namespace tavros::ui
         }
     } // namespace
 
-    mark_indicator::mark_indicator(core::string_view name)
-        : panel(name)
-        , m_mark(mark_kind::none)
+    mark_indicator::mark_indicator()
+        : m_mark(mark_kind::none)
         , m_is_bg_square(true)
     {
         m_unchecked_style = mark_style_t{
@@ -97,7 +96,7 @@ namespace tavros::ui
 
         auto& r = ctx.ui_renderer();
 
-        const auto  bb = border_box();
+        const auto  bb = bounds();
         const float size = bb.size().x;
         const auto  color = style.mark.get(state);
 

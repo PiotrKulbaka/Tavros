@@ -80,9 +80,8 @@ namespace tavros::ui
         }
     } // namespace
 
-    label_edit::label_edit(core::string_view name)
-        : label(name)
-        , m_selection_color(k_label_edit_default_selection_color)
+    label_edit::label_edit()
+        : m_selection_color(k_label_edit_default_selection_color)
         , m_rows(0)
         , m_columns(0)
         , m_goal_x(-1.0f)
@@ -445,7 +444,7 @@ namespace tavros::ui
         const size_t last_line = static_cast<size_t>(line_index_of_glyph(sel_end - 1));
 
         const auto origin = text_origin();
-        const auto bb = border_box();
+        const auto bb = bounds();
 
         auto& r = ctx.ui_renderer();
         r.push_scissor_rect(bb);

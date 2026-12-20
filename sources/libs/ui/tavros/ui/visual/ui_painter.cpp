@@ -45,7 +45,8 @@ namespace tavros::ui
                 std::round(bounds.min.x),
                 std::round(bounds.min.y),
                 std::round(bounds.max.x),
-                std::round(bounds.max.y));
+                std::round(bounds.max.y)
+            );
         }
     } // namespace
 

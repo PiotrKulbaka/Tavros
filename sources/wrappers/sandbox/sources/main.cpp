@@ -1810,6 +1810,15 @@ private:
         m_root_panel.add_child(&m_text_input1);
         m_root_panel.add_child(&m_text_input2);
 
+        m_checkbox1.set_text("Checkbox 1");
+        m_checkbox2.set_text("Checkbox 2");
+        m_checkbox3.set_text("Checkbox 3");
+        m_radio_button1.set_text("Radio button option one");
+        m_radio_button2.set_text("Second option");
+        m_radio_button3.set_text("Опция номер три!");
+        m_radio_button4.set_text("Четыре!");
+        m_radio_button5.set_text("FIVE");
+
 
         m_text_input1.set_columns(80);
         m_text_input1.set_rows(12);
@@ -1842,6 +1851,11 @@ private:
         m_radio_button3.set_on_checked(radio_button_checked);
         m_radio_button4.set_on_checked(radio_button_checked);
         m_radio_button5.set_on_checked(radio_button_checked);
+        m_radio_button1.set_name("rb1");
+        m_radio_button2.set_name("rb2");
+        m_radio_button3.set_name("rb3");
+        m_radio_button4.set_name("rb4");
+        m_radio_button5.set_name("rb5");
 
         m_label1.set_horizontal_alignment(tavros::ui::h_alignment::center);
         m_label1.set_vertical_alignment(tavros::ui::v_alignment::bottom);
@@ -2177,43 +2191,23 @@ private:
 
     tavros::core::unique_ptr<tavros::ui::ui_root> m_ui;
 
-    tavros::ui::panel        m_root_panel = tavros::ui::panel("root_panel");
-    tavros::ui::label        m_label1 = tavros::ui::label("label1");
-    tavros::ui::label        m_label2 = tavros::ui::label("label2");
-    tavros::ui::button       m_button1 = tavros::ui::button("Button");
-    tavros::ui::checkbox     m_checkbox1 = tavros::ui::checkbox("Checkbox 1");
-    tavros::ui::checkbox     m_checkbox2 = tavros::ui::checkbox("Checkbox 2");
-    tavros::ui::checkbox     m_checkbox3 = tavros::ui::checkbox("Checkbox 3");
-    tavros::ui::radio_button m_radio_button1 = tavros::ui::radio_button("RadioButton1");
-    tavros::ui::radio_button m_radio_button2 = tavros::ui::radio_button("RadioButton2");
-    tavros::ui::radio_button m_radio_button3 = tavros::ui::radio_button("RadioButton3");
-    tavros::ui::radio_button m_radio_button4 = tavros::ui::radio_button("RadioButton4");
-    tavros::ui::radio_button m_radio_button5 = tavros::ui::radio_button("RadioButton5");
-    tavros::ui::separator    m_separator = tavros::ui::separator("Separator1");
-    tavros::ui::image_view   m_image_view = tavros::ui::image_view("ImageView1");
-    tavros::ui::text_input   m_text_input1 = tavros::ui::text_input("TextInput1");
-    tavros::ui::text_input   m_text_input2 = tavros::ui::text_input("TextInput2");
+    tavros::ui::panel        m_root_panel;
+    tavros::ui::label        m_label1;
+    tavros::ui::label        m_label2;
+    tavros::ui::button       m_button1;
+    tavros::ui::checkbox     m_checkbox1;
+    tavros::ui::checkbox     m_checkbox2;
+    tavros::ui::checkbox     m_checkbox3;
+    tavros::ui::radio_button m_radio_button1;
+    tavros::ui::radio_button m_radio_button2;
+    tavros::ui::radio_button m_radio_button3;
+    tavros::ui::radio_button m_radio_button4;
+    tavros::ui::radio_button m_radio_button5;
+    tavros::ui::separator    m_separator;
+    tavros::ui::image_view   m_image_view;
+    tavros::ui::text_input   m_text_input1;
+    tavros::ui::text_input   m_text_input2;
 
-
-    // tavros::ui::button m_but1 = tavros::ui::button("MyButton1");
-
-    // tavros::ui::linear_view m_root_view = tavros::ui::linear_view("root_view");
-    // tavros::ui::linear_view m_vert_view = tavros::ui::linear_view("vert_view");
-    // tavros::ui::linear_view m_horiz_view = tavros::ui::linear_view("horiz_view");
-
-    // tavros::ui::panel_view        m_panel1 = tavros::ui::panel_view("panel1");
-    // tavros::ui::button m_button1 = tavros::ui::button("MyButton1");
-    //  tavros::ui::checkbox_view     m_checkbox1 = tavros::ui::checkbox_view("MyCheckbox1");
-    //  tavros::ui::radio_button_view m_radio_button1 = tavros::ui::radio_button_view("RadioButton1");
-    //  tavros::ui::radio_button_view m_radio_button2 = tavros::ui::radio_button_view("RadioButton2");
-    //  tavros::ui::radio_button_view m_radio_button3 = tavros::ui::radio_button_view("RadioButton3");
-    // tavros::ui::axis_gizmo_view m_axis_gizmo_view = tavros::ui::axis_gizmo_view("AxisGizmoView");
-    //  tavros::ui::text_input_view   m_text_input_view = tavros::ui::text_input_view("MyTextInput1");
-    //  tavros::ui::drag_value_view   m_drag_value_view_X = tavros::ui::drag_value_view("MyDragValueX");
-    //  tavros::ui::drag_value_view   m_drag_value_view_Y = tavros::ui::drag_value_view("MyDragValueY");
-    //  tavros::ui::drag_value_view   m_drag_value_view_Z = tavros::ui::drag_value_view("MyDragValueZ");
-    //  tavros::ui::tree_view         m_tree_view = tavros::ui::tree_view("MyTreeView");
-    //  tavros::ui::splitter_view     m_splitter_view = tavros::ui::splitter_view("MySplitterView");
 
     tavros::renderer::dbg::rotation_animator m_cam_animator;
 

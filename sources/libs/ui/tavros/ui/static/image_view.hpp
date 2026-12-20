@@ -25,7 +25,7 @@ namespace tavros::ui
     class image_view : public widget
     {
     public:
-        explicit image_view(core::string_view name) noexcept;
+        explicit image_view() noexcept;
         ~image_view() noexcept override = default;
 
         /// @brief Shows the whole texture.

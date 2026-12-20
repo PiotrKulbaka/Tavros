@@ -15,10 +15,7 @@ namespace tavros::ui
 
     } // namespace
 
-    radio_button::radio_button(core::string_view name)
-        : panel(name)
-        , m_indicator(name)
-        , m_label(name)
+    radio_button::radio_button()
     {
         m_text_style = k_radio_button_default_text_colors;
 
@@ -35,7 +32,15 @@ namespace tavros::ui
         add_child(&m_label);
     }
 
-    radio_button::~radio_button() noexcept = default;
+    void radio_button::set_text(core::string_view text)
+    {
+        m_label.set_text(text);
+    }
+
+    core::string_view radio_button::text() const noexcept
+    {
+        return label().text();
+    }
 
     ui::label& radio_button::label() noexcept
     {

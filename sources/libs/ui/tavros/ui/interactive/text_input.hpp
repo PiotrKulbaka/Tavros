@@ -18,7 +18,7 @@ namespace tavros::ui
     public:
         using text_handler = std::function<void(text_input&)>;
 
-        explicit text_input(core::string_view name);
+        explicit text_input();
         ~text_input() noexcept = default;
 
         /// @brief Replaces the text. The changed handler is called if the text changed.

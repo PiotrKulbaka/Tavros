@@ -21,9 +21,8 @@ namespace tavros::ui
         }
     } // namespace
 
-    image_view::image_view(core::string_view name) noexcept
-        : widget(name)
-        , m_kind(kind::none)
+    image_view::image_view() noexcept
+        : m_kind(kind::none)
         , m_rect(0.0f, 0.0f, 0.0f, 0.0f)
         , m_has_rect(false)
         , m_sdf_pad_size(1.0f)

@@ -33,7 +33,7 @@ namespace tavros::ui
     class mark_indicator : public panel
     {
     public:
-        explicit mark_indicator(core::string_view name);
+        explicit mark_indicator();
         ~mark_indicator() noexcept override = default;
 
         void set_mark_square(bool square) noexcept;

@@ -83,29 +83,25 @@ namespace tavros::ui
                 .label("Size:").text("Explicit: ").val_size(w.size()).text("; Measured: ").val_size(w.desired_size()).ln()
                 .label("Restrictions:").text("Min: ").val_size(w.min_size()).text("; Max: ").val_size(w.max_size()).ln()
                 .label("Margin:").val(w.margin()).text("; Size: ").val_size(w.margin().size()).ln()
-                .label("Border:").val(w.border()).text("; Size: ").val_size(w.border().size()).ln()
                 .label("Padding:").val(w.padding()).text("; Size: ").val_size(w.padding().size()).ln()
-                .label("Border box:").val(w.border_box()).text("; Size: ").val_size(w.border_box().size()).ln()
+                .label("Bounds:").val(w.bounds()).text("; Size: ").val_size(w.bounds().size()).ln()
                 .label("Margin box:").val(w.margin_box()).text("; Size: ").val_size(w.margin_box().size()).ln()
-                .label("Padding box:").val(w.padding_box()).text("; Size: ").val_size(w.padding_box().size()).ln()
                 .label("Content box:").val(w.content_box()).text("; Size: ").val_size(w.content_box().size()).ln(2);
             // clang-format on
         }
     } // namespace
 
-    widget::widget(core::string_view name) noexcept
-        : m_name(name)
-        , m_is_visible(true)
+    widget::widget() noexcept
+        : m_is_visible(true)
         , m_is_enabled(true)
         , m_h_align(h_alignment::left)
         , m_v_align(v_alignment::top)
-        , m_border_box_desired_size(0.0f, 0.0f)
-        , m_border_box_min_size(0.0f, 0.0f)
-        , m_border_box_max_size(k_max_ui_size, k_max_ui_size)
+        , m_size(0.0f, 0.0f)
+        , m_min_size(0.0f, 0.0f)
+        , m_max_size(k_max_ui_size, k_max_ui_size)
         , m_padding(0.0f, 0.0f, 0.0f, 0.0f)
-        , m_border(0.0f, 0.0f, 0.0f, 0.0f)
         , m_margin(0.0f, 0.0f, 0.0f, 0.0f)
-        , m_border_box(0.0f, 0.0f, 0.0f, 0.0f)
+        , m_bounds(0.0f, 0.0f, 0.0f, 0.0f)
         , m_desired_size(0.0f, 0.0f)
         , m_measured_for(0.0f, 0.0f)
         , m_arranged_for(0.0f, 0.0f, 0.0f, 0.0f)
@@ -114,8 +110,9 @@ namespace tavros::ui
     {
     }
 
-    widget::~widget() noexcept
+    void widget::set_name(core::string_view name)
     {
+        m_name = name;
     }
 
     core::string_view widget::name() const noexcept
@@ -174,47 +171,51 @@ namespace tavros::ui
         return true;
     }
 
+    // ---------------------------------------------------------------- Size constraints
+
     void widget::set_size(math::vec2 size) noexcept
     {
-        if (m_border_box_desired_size.almost_equal(size)) {
+        if (m_size.almost_equal(size)) {
             return;
         }
-        m_border_box_desired_size = size;
+        m_size = size;
         invalidate_layout();
     }
 
     math::vec2 widget::size() const noexcept
     {
-        return m_border_box_desired_size;
+        return m_size;
     }
 
     void widget::set_min_size(math::vec2 min_size) noexcept
     {
-        if (m_border_box_min_size.almost_equal(min_size)) {
+        if (m_min_size.almost_equal(min_size)) {
             return;
         }
-        m_border_box_min_size = min_size;
+        m_min_size = min_size;
         invalidate_layout();
     }
 
     math::vec2 widget::min_size() const noexcept
     {
-        return m_border_box_min_size;
+        return m_min_size;
     }
 
     void widget::set_max_size(math::vec2 max_size) noexcept
     {
-        if (m_border_box_max_size.almost_equal(max_size)) {
+        if (m_max_size.almost_equal(max_size)) {
             return;
         }
-        m_border_box_max_size = max_size;
+        m_max_size = max_size;
         invalidate_layout();
     }
 
     math::vec2 widget::max_size() const noexcept
     {
-        return m_border_box_max_size;
+        return m_max_size;
     }
+
+    // ---------------------------------------------------------------- Spacing
 
     void widget::set_margin(const thickness4& margin) noexcept
     {
@@ -225,17 +226,6 @@ namespace tavros::ui
     thickness4 widget::margin() const noexcept
     {
         return m_margin;
-    }
-
-    void widget::set_border(const thickness4& border) noexcept
-    {
-        m_border = border;
-        invalidate_layout();
-    }
-
-    thickness4 widget::border() const noexcept
-    {
-        return m_border;
     }
 
     void widget::set_padding(const thickness4& padding) noexcept
@@ -249,25 +239,24 @@ namespace tavros::ui
         return m_padding;
     }
 
+    // ---------------------------------------------------------------- Boxes
+
     aabb2 widget::margin_box() const noexcept
     {
-        return m_border_box.expanded(m_margin);
+        return m_bounds.expanded(m_margin);
     }
 
-    aabb2 widget::border_box() const noexcept
+    aabb2 widget::bounds() const noexcept
     {
-        return m_border_box;
-    }
-
-    aabb2 widget::padding_box() const noexcept
-    {
-        return m_border_box.shrinked(m_border);
+        return m_bounds;
     }
 
     aabb2 widget::content_box() const noexcept
     {
-        return padding_box().shrinked(m_padding);
+        return m_bounds.shrinked(m_padding);
     }
+
+    // ---------------------------------------------------------------- Alignment
 
     void widget::set_horizontal_alignment(h_alignment align) noexcept
     {
@@ -296,6 +285,8 @@ namespace tavros::ui
     {
         return m_v_align;
     }
+
+    // ---------------------------------------------------------------- Layout
 
     void widget::set_layouter(core::unique_ptr<basic_layouter> layouter) noexcept
     {
@@ -331,14 +322,14 @@ namespace tavros::ui
         return m_desired_size;
     }
 
-    math::vec2 widget::measure(ui_context& ctx, math::vec2 available_border_box_size) noexcept
+    math::vec2 widget::measure(ui_context& ctx, math::vec2 available) noexcept
     {
         // The same space as last time and nothing changed: the whole subtree is skipped
-        if (m_measure_valid && available_border_box_size.almost_equal(m_measured_for)) {
+        if (m_measure_valid && available.almost_equal(m_measured_for)) {
             return m_desired_size;
         }
 
-        const auto content_avail = resolve_content_avail(available_border_box_size);
+        const auto content_avail = resolve_content_avail(available);
 
         // Own content (text, image), a plain container has none
         auto content = measure_content(ctx, content_avail);
@@ -364,20 +355,20 @@ namespace tavros::ui
         content = math::max(content, children_size);
 
         m_desired_size = resolve_desired_size(content);
-        m_measured_for = available_border_box_size;
+        m_measured_for = available;
         m_measure_valid = true;
         return m_desired_size;
     }
 
-    void widget::arrange(aabb2 border_box_bounds) noexcept
+    void widget::arrange(aabb2 final_bounds) noexcept
     {
         // The same rectangle as last time and nothing changed: the whole subtree is skipped
-        if (m_arrange_valid && border_box_bounds.min.almost_equal(m_arranged_for.min) && border_box_bounds.max.almost_equal(m_arranged_for.max)) {
+        if (m_arrange_valid && final_bounds.min.almost_equal(m_arranged_for.min) && final_bounds.max.almost_equal(m_arranged_for.max)) {
             return;
         }
 
-        const auto sz = limit_border_box_size(border_box_bounds.size());
-        m_border_box = {border_box_bounds.min, border_box_bounds.min + sz};
+        const auto sz = limit_size(final_bounds.size());
+        m_bounds = {final_bounds.min, final_bounds.min + sz};
 
         const auto cb = content_box();
 
@@ -430,16 +421,11 @@ namespace tavros::ui
             }
         }
 
-        m_arranged_for = border_box_bounds;
+        m_arranged_for = final_bounds;
         m_arrange_valid = true;
     }
 
-    math::vec2 widget::measure_content(ui_context& ctx, math::vec2 content_avail) noexcept
-    {
-        TAV_UNUSED(ctx);
-        TAV_UNUSED(content_avail);
-        return math::vec2(0.0f, 0.0f);
-    }
+    // ---------------------------------------------------------------- Drawing and hit testing
 
     void widget::draw(ui_context& ctx, core::flags<visual_state> state)
     {
@@ -447,8 +433,7 @@ namespace tavros::ui
 
         if (state.has_flag(visual_state::debug_draw)) {
             auto cb = content_box().rounded();
-            auto pb = padding_box().rounded();
-            auto bb = border_box().rounded();
+            auto bb = bounds().rounded();
             auto mb = margin_box().rounded();
 
             // The boxes are shown for the widget that ui_root found under the cursor
@@ -458,11 +443,7 @@ namespace tavros::ui
                 }
 
                 if (!m_padding.is_zero()) {
-                    r.quad(pb).cut_quad(cb).fill_color(k_debug_padding_box_color).draw();
-                }
-
-                if (!m_border.is_zero()) {
-                    r.quad(bb).cut_quad(pb).fill_color(k_debug_border_box_color).draw();
+                    r.quad(bb).cut_quad(cb).fill_color(k_debug_padding_box_color).draw();
                 }
 
                 if (!m_margin.is_zero()) {
@@ -483,13 +464,15 @@ namespace tavros::ui
 
     bool widget::hit_test(math::vec2 pos) const noexcept
     {
-        return m_border_box.contains_point(pos);
+        return m_bounds.contains_point(pos);
     }
 
     bool widget::supports(widget_capability) const noexcept
     {
         return false;
     }
+
+    // ---------------------------------------------------------------- Mouse events
 
     bool widget::on_mouse_down(const mouse_down_event_args&)
     {
@@ -533,6 +516,8 @@ namespace tavros::ui
     {
     }
 
+    // ---------------------------------------------------------------- Focus and keyboard events
+
     void widget::on_focus_gained()
     {
     }
@@ -556,46 +541,57 @@ namespace tavros::ui
         return false;
     }
 
+    // ---------------------------------------------------------------- Commands
+
     bool widget::on_command(const command_event_args&)
     {
         return false;
     }
 
-    math::vec2 widget::limit_border_box_size(math::vec2 border_box_size) const noexcept
+    // ---------------------------------------------------------------- Protected helpers
+
+    math::vec2 widget::measure_content(ui_context& ctx, math::vec2 content_avail) noexcept
     {
-        const auto min_sz = math::max(m_padding.size() + m_border.size(), m_border_box_min_size);
-        const auto max_sz = math::max(min_sz, m_border_box_max_size);
-        return math::clamp(border_box_size, min_sz, max_sz);
+        TAV_UNUSED(ctx);
+        TAV_UNUSED(content_avail);
+        return math::vec2(0.0f, 0.0f);
     }
 
-    math::vec2 widget::resolve_content_avail(math::vec2 available_border_box_size) const noexcept
+    math::vec2 widget::limit_size(math::vec2 size) const noexcept
     {
-        const bool fixed_width = m_border_box_desired_size.width > 0.0f;
-        const bool fixed_height = m_border_box_desired_size.height > 0.0f;
+        const auto min_sz = math::max(m_padding.size(), m_min_size);
+        const auto max_sz = math::max(min_sz, m_max_size);
+        return math::clamp(size, min_sz, max_sz);
+    }
 
-        const auto pad_size = m_padding.size() + m_border.size();
-        const auto min_sz = math::max(math::vec2(0.0f, 0.0f), m_border_box_min_size - pad_size);
-        const auto max_sz = math::max(min_sz, m_border_box_max_size - pad_size);
-        const auto measure_border_box_size = math::vec2{
-            fixed_width ? math::min(m_border_box_desired_size.width, available_border_box_size.width) : available_border_box_size.width,
-            fixed_height ? math::min(m_border_box_desired_size.height, available_border_box_size.height) : available_border_box_size.height
+    math::vec2 widget::resolve_content_avail(math::vec2 available) const noexcept
+    {
+        const bool fixed_width = m_size.width > 0.0f;
+        const bool fixed_height = m_size.height > 0.0f;
+
+        const auto pad_size = m_padding.size();
+        const auto min_sz = math::max(math::vec2(0.0f, 0.0f), m_min_size - pad_size);
+        const auto max_sz = math::max(min_sz, m_max_size - pad_size);
+        const auto offered = math::vec2{
+            fixed_width ? math::min(m_size.width, available.width) : available.width,
+            fixed_height ? math::min(m_size.height, available.height) : available.height
         };
 
-        return math::clamp(measure_border_box_size - pad_size, min_sz, max_sz);
+        return math::clamp(offered - pad_size, min_sz, max_sz);
     }
 
     math::vec2 widget::resolve_desired_size(math::vec2 content_size) const noexcept
     {
-        const bool fixed_width = m_border_box_desired_size.width > 0.0f;
-        const bool fixed_height = m_border_box_desired_size.height > 0.0f;
+        const bool fixed_width = m_size.width > 0.0f;
+        const bool fixed_height = m_size.height > 0.0f;
 
-        auto min_desired_size = content_size + padding().size() + border().size();
+        const auto from_content = content_size + m_padding.size();
 
         math::vec2 desired;
-        desired.width = fixed_width ? m_border_box_desired_size.width : min_desired_size.width;
-        desired.height = fixed_height ? m_border_box_desired_size.height : min_desired_size.height;
+        desired.width = fixed_width ? m_size.width : from_content.width;
+        desired.height = fixed_height ? m_size.height : from_content.height;
 
-        return limit_border_box_size(desired);
+        return limit_size(desired);
     }
 
 } // namespace tavros::ui

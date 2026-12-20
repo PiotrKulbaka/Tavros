@@ -25,7 +25,7 @@ namespace tavros::ui
     class separator : public panel
     {
     public:
-        explicit separator(core::string_view name, separator_orient orient = separator_orient::horizontal) noexcept;
+        explicit separator(separator_orient orient = separator_orient::horizontal) noexcept;
         ~separator() noexcept override = default;
 
         /// @brief Sets the direction of the line.

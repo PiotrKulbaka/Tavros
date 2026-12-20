@@ -15,7 +15,7 @@ namespace tavros::ui
     class label_edit : public label
     {
     public:
-        explicit label_edit(core::string_view name);
+        explicit label_edit();
         ~label_edit() noexcept override = default;
 
         // ---------------- Appearance ----------------

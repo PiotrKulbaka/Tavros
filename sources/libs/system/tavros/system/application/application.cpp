@@ -41,4 +41,9 @@ namespace tavros::system
         return m_app->highp_time_us();
     }
 
+    clipboard& application::get_clipboard() noexcept
+    {
+        return m_app->get_clipboard();
+    }
+
 } // namespace tavros::system

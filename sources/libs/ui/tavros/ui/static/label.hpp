@@ -21,7 +21,7 @@ namespace tavros::ui
     class label : public widget
     {
     public:
-        label(core::string_view name);
+        label();
         ~label() noexcept override;
 
         /// @brief Sets the displayed text (UTF-8).

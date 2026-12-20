@@ -4,10 +4,7 @@
 namespace tavros::ui
 {
 
-    checkbox::checkbox(core::string_view name)
-        : panel(name)
-        , m_indicator(name)
-        , m_label(name)
+    checkbox::checkbox()
     {
         m_text_style = k_checkbox_default_text_colors;
 
@@ -22,6 +19,16 @@ namespace tavros::ui
         set_padding(k_checkbox_default_padding);
         add_child(&m_indicator);
         add_child(&m_label);
+    }
+
+    void checkbox::set_text(core::string_view text)
+    {
+        m_label.set_text(text);
+    }
+
+    core::string_view checkbox::text() const noexcept
+    {
+        return label().text();
     }
 
     ui::label& checkbox::label() noexcept

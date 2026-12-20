@@ -22,8 +22,12 @@ namespace tavros::ui
     public:
         using checked_handler = std::function<void(radio_button&)>;
 
-        explicit radio_button(core::string_view name);
-        ~radio_button() noexcept override;
+        explicit radio_button();
+        ~radio_button() noexcept override = default;
+
+        void set_text(core::string_view text);
+
+        core::string_view text() const noexcept;
 
         /// @brief Label next to the indicator.
         ui::label& label() noexcept;

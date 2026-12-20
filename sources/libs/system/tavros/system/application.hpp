@@ -3,6 +3,7 @@
 #include <tavros/core/singleton.hpp>
 #include <tavros/core/memory/memory.hpp>
 #include <tavros/core/math/ivec2.hpp>
+#include <tavros/system/clipboard.hpp>
 
 namespace tavros::system
 {
@@ -73,9 +74,13 @@ namespace tavros::system
          */
         uint64 highp_time_us();
 
+        /// Returns the application-wide clipboard.
+        clipboard& get_clipboard() noexcept;
+
     private:
         // Platform-specific application implementation
         core::unique_ptr<platform_application> m_app;
+        core::unique_ptr<clipboard>            m_clipboard;
     };
 
 } // namespace tavros::system

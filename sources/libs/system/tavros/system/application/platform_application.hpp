@@ -8,6 +8,8 @@
 namespace tavros::system
 {
 
+    class clipboard;
+
     class platform_application : core::noncopyable, core::nonmovable
     {
     public:
@@ -29,6 +31,8 @@ namespace tavros::system
         virtual math::isize2 desktop_size() = 0;
 
         virtual uint64 highp_time_us() = 0;
+
+        virtual clipboard& get_clipboard() noexcept = 0;
     };
 
 } // namespace tavros::system

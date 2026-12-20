@@ -3,9 +3,7 @@
 namespace tavros::ui
 {
 
-    button::button(core::string_view name)
-        : panel(name)
-        , m_label(name)
+    button::button()
     {
         m_background_style = k_button_default_background_colors;
         m_border_style = k_button_default_border_colors;
@@ -19,6 +17,16 @@ namespace tavros::ui
         set_border(k_button_default_border_thickness);
         set_padding(k_button_default_padding);
         add_child(&m_label);
+    }
+
+    void button::set_text(core::string_view text)
+    {
+        m_label.set_text(text);
+    }
+
+    core::string_view button::text() const noexcept
+    {
+        return label().text();
     }
 
     ui::label& button::label() noexcept

@@ -18,8 +18,12 @@ namespace tavros::ui
     public:
         using click_handler = std::function<void(button&)>;
 
-        explicit button(core::string_view name);
+        explicit button();
         ~button() noexcept override = default;
+
+        void set_text(core::string_view text);
+
+        core::string_view text() const noexcept;
 
         /// @brief Label inside the button.
         ui::label& label() noexcept;

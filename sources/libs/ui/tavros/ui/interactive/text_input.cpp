@@ -1,7 +1,7 @@
 #include <tavros/ui/interactive/text_input.hpp>
 
 #include <tavros/core/utf.hpp>
-#include <tavros/system/clipboard.hpp>
+#include <tavros/system/application.hpp>
 
 namespace tavros::ui
 {
@@ -9,14 +9,9 @@ namespace tavros::ui
     namespace
     {
         constexpr float k_blink_period = 1.0f; // seconds, the caret is visible during the first half
-
-        system::text_clipboard s_cb;           // TODO: remove it
     } // namespace
 
-    text_input::text_input(core::string_view name)
-        : panel(name)
-        , m_line(name)
-        , m_placeholder("Placeholder")
+    text_input::text_input()
     {
         m_background_style = k_text_input_default_background_colors;
         m_border_style = k_text_input_default_border_colors;
@@ -29,16 +24,13 @@ namespace tavros::ui
         m_line.set_font_size(k_text_input_default_font_size);
         m_placeholder.set_font_size(k_text_input_default_font_size);
         m_placeholder.set_font_color(k_text_input_default_placeholder_color);
+        m_placeholder.set_text("Placeholder");
 
         set_border_radius(k_text_input_default_border_radius);
         set_border(k_text_input_default_border_thickness);
         set_padding(k_text_input_default_padding);
         add_child(&m_line);
         add_child(&m_placeholder);
-
-        if (!s_cb.read) {
-            s_cb = system::make_clipboard();
-        }
     }
 
     bool text_input::is_char_allowed(char32) const noexcept
@@ -201,7 +193,7 @@ namespace tavros::ui
         const aabb2 caret({x - 1.0f, std::round(box.min.y)}, {x + 1.0f, std::round(box.max.y)});
 
         auto& r = ctx.ui_renderer();
-        r.push_scissor_rect(border_box());
+        r.push_scissor_rect(bounds());
         r.rect(caret, radius4(0.0f)).fill_color(k_text_input_default_caret_color).draw();
         r.pop_scissor_rect();
     }
@@ -313,18 +305,23 @@ namespace tavros::ui
             [[fallthrough]];
         case command_type::cut:
             if (m_line.has_selection()) {
-                s_cb.write(m_line.selected_text());
+                auto& cb = system::application::instance().get_clipboard();
+                cb.set_text(m_line.selected_text());
                 if (e.cmd == command_type::cut) {
                     commit(m_line.erase_selection());
                 }
             }
             return true;
 
-        case command_type::paste:
-            if (const core::string clip = filtered(s_cb.read()); !clip.empty()) {
+        case command_type::paste: {
+            auto&        cb = system::application::instance().get_clipboard();
+            core::string text;
+            cb.get_text(text);
+            if (const core::string clip = filtered(text); !clip.empty()) {
                 commit(m_line.insert_text(clip));
             }
             return true;
+        }
 
         case command_type::select_all:
             m_line.select_all();

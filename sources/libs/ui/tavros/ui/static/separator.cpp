@@ -17,9 +17,8 @@ namespace tavros::ui
         }
     } // namespace
 
-    separator::separator(core::string_view name, separator_orient orient) noexcept
-        : panel(name)
-        , m_orient(orient)
+    separator::separator(separator_orient orient) noexcept
+        : m_orient(orient)
         , m_thickness(k_separator_default_thickness)
         , m_spacing(k_separator_default_spacing)
     {

@@ -14,7 +14,7 @@ namespace tavros::ui
     class panel : public widget
     {
     public:
-        explicit panel(core::string_view name) noexcept;
+        explicit panel();
         ~panel() noexcept override;
 
         /// @brief Sets the color of the background.
@@ -29,6 +29,10 @@ namespace tavros::ui
         /// @brief Returns the color of the border.
         math::color32 border_color() const noexcept;
 
+        void set_border(thickness4 thickness) noexcept;
+
+        thickness4 border() const noexcept;
+
         /// @brief Sets the radii of the corners of the border box.
         void set_border_radius(const radius4& radius) noexcept;
 
@@ -41,6 +45,7 @@ namespace tavros::ui
         math::color32 m_background_color;
         math::color32 m_border_color;
         radius4       m_border_radius;
+        thickness4    m_border;
     };
 
 } // namespace tavros::ui

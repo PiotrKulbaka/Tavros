@@ -18,8 +18,12 @@ namespace tavros::ui
     public:
         using toggle_handler = std::function<void(checkbox&)>;
 
-        explicit checkbox(core::string_view name);
+        explicit checkbox();
         ~checkbox() noexcept override = default;
+
+        void set_text(core::string_view text);
+
+        core::string_view text() const noexcept;
 
         /// @brief Label next to the indicator.
         ui::label& label() noexcept;

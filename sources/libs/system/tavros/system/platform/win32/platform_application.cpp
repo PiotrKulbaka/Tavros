@@ -57,7 +57,8 @@ namespace tavros::system
 {
     core::unique_ptr<platform_application> platform_application::create()
     {
-        return core::make_unique<win32::platform_application>();
+        core::unique_ptr<clipboard> cb = core::unique_ptr<clipboard>(new clipboard());
+        return core::make_unique<win32::platform_application>(std::move(cb));
     }
 } // namespace tavros::system
 
@@ -74,9 +75,10 @@ namespace tavros::system::win32
         s_windows_count.fetch_sub(1);
     }
 
-    platform_application::platform_application()
+    platform_application::platform_application(core::unique_ptr<clipboard> clipboard)
         : m_is_running(true)
         , m_exit_code(0)
+        , m_clipboard(std::move(clipboard))
     {
         enable_high_dpi_awareness();
     }
@@ -139,6 +141,11 @@ namespace tavros::system::win32
     uint64 platform_application::highp_time_us()
     {
         return get_high_precision_system_time_us();
+    }
+
+    clipboard& platform_application::get_clipboard() noexcept
+    {
+        return *m_clipboard.get();
     }
 
 } // namespace tavros::system::win32
