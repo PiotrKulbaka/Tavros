@@ -46,7 +46,7 @@ namespace tavros::renderer
         /// @brief Destroys the rich text object.
         ~rich_text() noexcept = default;
 
-        /// @brief 
+        /// @brief
         void set_default_text_style(text_style style) noexcept;
 
         /// @brief Sets the line spacing multiplier.

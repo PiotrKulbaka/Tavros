@@ -182,12 +182,21 @@ namespace tavros::ui
             // Before the arguments: the event of the Shift key already has shift = true
             track_modifier(e.key, down);
 
-            if (e.key != keyboard_key::none) {
-                const keyboard_key_up_event_args a{.timestamp = timestamp, .modifiers = modifiers(), .key = e.key};
-                bubble(m_keyboard_focus, [&](widget* v) {
-                    return down ? v->on_key_down(a) : v->on_key_up(a);
-                });
+            if (e.key == keyboard_key::none) {
+                break;
             }
+
+            // Commands go first
+            if (down) {
+                if (const auto cmd = map_command(e.key, modifiers()); cmd != command_type::none) {
+                    send_command(cmd, timestamp);
+                }
+            }
+
+            const keyboard_key_up_event_args a{.timestamp = timestamp, .modifiers = modifiers(), .key = e.key};
+            bubble(m_keyboard_focus, [&](widget* v) {
+                return down ? v->on_key_down(a) : v->on_key_up(a);
+            });
         } break;
 
         case input::event_type::key_press: {
@@ -195,7 +204,9 @@ namespace tavros::ui
             // The repeats are unrolled here, so the views do not care about them.
             // The focus is checked every time: a handler can change it.
             for (int i = 0, count = std::max<int>(e.repeats, 1); i < count && m_keyboard_focus; ++i) {
-                bubble(m_keyboard_focus, [&](widget* v) { return v->on_key_press(a); });
+                bubble(m_keyboard_focus, [&](widget* v) {
+                    return v->on_key_press(a);
+                });
             }
         } break;
 
@@ -514,6 +525,77 @@ namespace tavros::ui
         m.ctrl = (m_modifier_keys & k_ctrl_keys) != 0;
         m.alt = (m_modifier_keys & k_alt_keys) != 0;
         return m;
+    }
+
+    command_type input_router::map_command(keyboard_key key, key_modifiers m) noexcept
+    {
+        // Alt is not part of any text command. AltGr comes as Ctrl+Alt: it types characters
+        if (m.alt) {
+            return command_type::none;
+        }
+
+        // Movement and deletion: Shift and Ctrl are passed to the widget as modifiers
+        switch (key) {
+        case keyboard_key::k_left:
+            return command_type::move_left;
+        case keyboard_key::k_right:
+            return command_type::move_right;
+        case keyboard_key::k_up:
+            return command_type::move_up;
+        case keyboard_key::k_down:
+            return command_type::move_down;
+        case keyboard_key::k_home:
+            return command_type::move_start;
+        case keyboard_key::k_end:
+            return command_type::move_end;
+        case keyboard_key::k_backspace:
+            return command_type::delete_backward;
+        case keyboard_key::k_delete:
+            return command_type::delete_forward;
+        default:
+            break;
+        }
+
+        // The rest are Ctrl shortcuts
+        if (!m.ctrl) {
+            return command_type::none;
+        }
+
+        // Shift only changes Z: Ctrl+Shift+Z is redo
+        switch (key) {
+        case keyboard_key::k_Z:
+            return m.shift ? command_type::redo : command_type::undo;
+        case keyboard_key::k_Y:
+            return m.shift ? command_type::none : command_type::redo;
+        default:
+            break;
+        }
+
+        if (m.shift) {
+            return command_type::none;
+        }
+
+        switch (key) {
+        case keyboard_key::k_C:
+            return command_type::copy;
+        case keyboard_key::k_X:
+            return command_type::cut;
+        case keyboard_key::k_V:
+            return command_type::paste;
+        case keyboard_key::k_A:
+            return command_type::select_all;
+        default:
+            return command_type::none;
+        }
+    }
+
+    bool input_router::send_command(command_type cmd, event_time_us timestamp)
+    {
+        const command_event_args a{.timestamp = timestamp, .cmd = cmd, .modifiers = modifiers()};
+        return bubble(m_keyboard_focus, [&](widget* v) {
+                   return v->supports(widget_capability::command) && v->on_command(a);
+               })
+            != nullptr;
     }
 
 } // namespace tavros::ui

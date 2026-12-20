@@ -176,6 +176,13 @@ namespace tavros::ui
         /// @brief Returns the currently held modifiers.
         key_modifiers modifiers() const noexcept;
 
+        /// @brief Maps a key pressed with the given modifiers to a system command.
+        /// @return The command, or command_type::none if the combination is not a command.
+        static command_type map_command(keyboard_key key, key_modifiers m) noexcept;
+
+        /// @brief Bubbles a command from the focused widget. Returns true if someone handled it.
+        bool send_command(command_type cmd, event_time_us timestamp);
+
     private:
         /// @brief Tracks a mouse press that may become a click.
         struct press_t

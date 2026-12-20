@@ -49,7 +49,8 @@ namespace tavros::ui
     enum class widget_capability : uint8
     {
         pointer,
-        focus
+        focus,
+        command
     };
 
 

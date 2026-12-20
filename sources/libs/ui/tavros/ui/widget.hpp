@@ -90,11 +90,11 @@ namespace tavros::ui
          */
         aabb2 content_box() const noexcept;
 
-        void    set_horizontal_alignment(h_alignment align) noexcept; // Self alignment
-        h_alignment horizontal_alignment() const noexcept;            // Self alignment
+        void        set_horizontal_alignment(h_alignment align) noexcept; // Self alignment
+        h_alignment horizontal_alignment() const noexcept;                // Self alignment
 
-        void    set_vertical_alignment(v_alignment align) noexcept;   // Self alignment
-        v_alignment vertical_alignment() const noexcept;              // Self alignment
+        void        set_vertical_alignment(v_alignment align) noexcept;   // Self alignment
+        v_alignment vertical_alignment() const noexcept;                  // Self alignment
 
         /**
          * @brief Sets the layouter that places the children, nullptr restores the simple layout.
@@ -171,7 +171,6 @@ namespace tavros::ui
         virtual bool supports(widget_capability capability) const noexcept;
 
 
-
         /// @brief Invoked when a mouse button is pressed while the pointer is over this widget or captured by it.
         virtual bool on_mouse_down(const mouse_down_event_args&);
 
@@ -200,7 +199,6 @@ namespace tavros::ui
         virtual void on_mouse_leave(const mouse_leave_event_args&);
 
 
-
         /// @brief The widget received the keyboard focus.
         virtual void on_focus_gained();
 
@@ -215,6 +213,11 @@ namespace tavros::ui
 
         /// @brief Invoked when a character input event is generated while this widget holds input focus.
         virtual bool on_key_press(const key_press_event_args&);
+
+
+        /// @brief A system command (copy, paste, ...). Needs widget_capability::command.
+        virtual bool on_command(const command_event_args&);
+
 
     protected:
         /**
@@ -252,17 +255,17 @@ namespace tavros::ui
     protected:
         core::short_string m_name;
 
-        bool       m_is_visible;
-        bool       m_is_enabled;
-        h_alignment    m_h_align;
-        v_alignment    m_v_align;
-        math::vec2 m_border_box_desired_size;
-        math::vec2 m_border_box_min_size;
-        math::vec2 m_border_box_max_size;
-        thickness4 m_padding;
-        thickness4 m_border;
-        thickness4 m_margin;
-        aabb2      m_border_box;
+        bool        m_is_visible;
+        bool        m_is_enabled;
+        h_alignment m_h_align;
+        v_alignment m_v_align;
+        math::vec2  m_border_box_desired_size;
+        math::vec2  m_border_box_min_size;
+        math::vec2  m_border_box_max_size;
+        thickness4  m_padding;
+        thickness4  m_border;
+        thickness4  m_margin;
+        aabb2       m_border_box;
 
         core::unique_ptr<basic_layouter> m_layouter;
 

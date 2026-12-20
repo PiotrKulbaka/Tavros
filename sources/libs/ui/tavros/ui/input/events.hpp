@@ -94,4 +94,32 @@ namespace tavros::ui
         char32        key_char = 0; // unicode
     };
 
+    enum class command_type : uint8
+    {
+        none = 0,
+        copy,
+        cut,
+        paste,
+        select_all,
+        undo,
+        redo,
+
+        move_left,
+        move_right,
+        move_up,
+        move_down,
+        move_start,
+        move_end,
+
+        delete_backward,
+        delete_forward,
+    };
+
+    struct command_event_args
+    {
+        event_time_us timestamp{};
+        command_type  cmd = command_type::none;
+        key_modifiers modifiers;
+    };
+
 } // namespace tavros::ui

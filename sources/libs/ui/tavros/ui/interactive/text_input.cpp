@@ -10,7 +10,7 @@ namespace tavros::ui
     {
         constexpr float k_blink_period = 1.0f; // seconds, the caret is visible during the first half
 
-        system::text_clipboard s_cb; // TODO: remove it
+        system::text_clipboard s_cb;           // TODO: remove it
     } // namespace
 
     text_input::text_input(core::string_view name)
@@ -208,7 +208,7 @@ namespace tavros::ui
 
     bool text_input::supports(widget_capability capability) const noexcept
     {
-        return capability == widget_capability::pointer || capability == widget_capability::focus;
+        return capability == widget_capability::pointer || capability == widget_capability::focus || capability == widget_capability::command;
     }
 
     void text_input::on_focus_gained()
@@ -271,72 +271,18 @@ namespace tavros::ui
 
     bool text_input::on_key_down(const keyboard_key_down_event_args& e)
     {
-        const bool shift = e.modifiers.shift;
-        const bool ctrl = e.modifiers.ctrl && !e.modifiers.alt; // AltGr comes as Ctrl+Alt
-
         m_blink = 0.0f;
 
-        switch (e.key) {
-        case keyboard_key::k_left:
-            m_line.move_caret_left(shift, ctrl);
-            return true;
-        case keyboard_key::k_right:
-            m_line.move_caret_right(shift, ctrl);
-            return true;
-        case keyboard_key::k_up:
-            m_line.move_caret_up(shift);
-            return true;
-        case keyboard_key::k_down:
-            m_line.move_caret_down(shift);
-            return true;
-        case keyboard_key::k_home:
-            m_line.move_caret_home(shift, ctrl);
-            return true;
-        case keyboard_key::k_end:
-            m_line.move_caret_end(shift, ctrl);
-            return true;
-        case keyboard_key::k_backspace:
-            commit(m_line.erase_backward(ctrl));
-            return true;
-        case keyboard_key::k_delete:
-            commit(m_line.erase_forward(ctrl));
-            return true;
-        case keyboard_key::k_enter:
-            if (is_char_allowed(U'\n')) {
-                commit(m_line.insert_char(U'\n'));
-            } else if (m_on_submit) {
-                m_on_submit(*this);
-            }
-            return true;
-        case keyboard_key::k_A:
-            if (!ctrl) {
-                return false;
-            }
-            m_line.select_all();
-            return true;
-        case keyboard_key::k_C:
-        case keyboard_key::k_X:
-            if (!ctrl) {
-                return false;
-            }
-            if (m_line.has_selection()) {
-                s_cb.write(m_line.selected_text());
-                if (e.key == keyboard_key::k_X) {
-                    commit(m_line.erase_selection());
-                }
-            }
-            return true;
-        case keyboard_key::k_V:
-            if (!ctrl) {
-                return false;
-            }
-            if (const core::string clip = filtered(s_cb.read()); !clip.empty()) {
-                commit(m_line.insert_text(clip));
-            }
-            return true;
-        default:
+        if (e.key != keyboard_key::k_enter) {
             return false;
         }
+
+        if (is_char_allowed(U'\n')) {
+            commit(m_line.insert_char(U'\n'));
+        } else if (m_on_submit) {
+            m_on_submit(*this);
+        }
+        return true;
     }
 
     bool text_input::on_key_press(const key_press_event_args& e)
@@ -353,6 +299,66 @@ namespace tavros::ui
 
         commit(m_line.insert_char(c));
         return true;
+    }
+
+    bool text_input::on_command(const command_event_args& e)
+    {
+        m_blink = 0.0f;
+
+        const bool extend = e.modifiers.shift;
+        const bool by_word = e.modifiers.ctrl; // by word, or to the edge of the text for start/end
+
+        switch (e.cmd) {
+        case command_type::copy:
+            [[fallthrough]];
+        case command_type::cut:
+            if (m_line.has_selection()) {
+                s_cb.write(m_line.selected_text());
+                if (e.cmd == command_type::cut) {
+                    commit(m_line.erase_selection());
+                }
+            }
+            return true;
+
+        case command_type::paste:
+            if (const core::string clip = filtered(s_cb.read()); !clip.empty()) {
+                commit(m_line.insert_text(clip));
+            }
+            return true;
+
+        case command_type::select_all:
+            m_line.select_all();
+            return true;
+
+        case command_type::move_left:
+            m_line.move_caret_left(extend, by_word);
+            return true;
+        case command_type::move_right:
+            m_line.move_caret_right(extend, by_word);
+            return true;
+        case command_type::move_up:
+            m_line.move_caret_up(extend);
+            return true;
+        case command_type::move_down:
+            m_line.move_caret_down(extend);
+            return true;
+        case command_type::move_start:
+            m_line.move_caret_home(extend, by_word);
+            return true;
+        case command_type::move_end:
+            m_line.move_caret_end(extend, by_word);
+            return true;
+
+        case command_type::delete_backward:
+            commit(m_line.erase_backward(by_word));
+            return true;
+        case command_type::delete_forward:
+            commit(m_line.erase_forward(by_word));
+            return true;
+
+        default:
+            return false; // undo/redo are not supported yet
+        }
     }
 
 } // namespace tavros::ui

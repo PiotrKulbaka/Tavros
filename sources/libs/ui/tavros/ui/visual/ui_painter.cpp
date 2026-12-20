@@ -38,6 +38,15 @@ namespace tavros::ui
                 );
             });
         }
+
+        inline geometry::aabb2 round_bounds(const geometry::aabb2& bounds) noexcept
+        {
+            return geometry::aabb2(
+                std::round(bounds.min.x),
+                std::round(bounds.min.y),
+                std::round(bounds.max.x),
+                std::round(bounds.max.y));
+        }
     } // namespace
 
     ui_painter::ui_painter(ui_context* ctx) noexcept
@@ -76,8 +85,9 @@ namespace tavros::ui
         const auto atlas_pad = atlas.sdf_padding_pixels() / atlas.sdf_scale_pixels();
 
         auto draw_frame = [&](const geometry::aabb2& bounds) {
-            const auto color = bbox.intersects(bounds) ? k_debug_hit_box_color : k_debug_outside_hit_box_color;
-            r.quad(bounds.expanded(k_debug_hit_box_line_thickness * 0.5)).fill_color(color).cut_quad(bounds).draw();
+            const auto rounded = round_bounds(bounds);
+            const auto color = bbox.intersects(rounded) ? k_debug_hit_box_color : k_debug_outside_hit_box_color;
+            r.quad(rounded.expanded(1.0f)).fill_color(color).cut_quad(rounded).draw();
         };
 
         lines.view<const renderer::text_line_c>().each([&](const renderer::text_line_c& line) {

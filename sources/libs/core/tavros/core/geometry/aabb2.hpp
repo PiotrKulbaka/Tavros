@@ -188,6 +188,11 @@ namespace tavros::geometry
             max = tavros::math::max(max, other.max);
         }
 
+        aabb2 rounded() const noexcept
+        {
+            return aabb2(std::round(min.x), std::round(min.y), std::round(max.x), std::round(max.y));
+        }
+
         /**
          * @brief Resets the AABB to an invalid state.
          */

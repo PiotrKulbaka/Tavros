@@ -445,12 +445,12 @@ namespace tavros::ui
     {
         auto& r = ctx.ui_renderer();
 
-        auto cb = content_box();
-        auto pb = padding_box();
-        auto bb = border_box();
-        auto mb = margin_box();
-
         if (state.has_flag(visual_state::debug_draw)) {
+            auto cb = content_box().rounded();
+            auto pb = padding_box().rounded();
+            auto bb = border_box().rounded();
+            auto mb = margin_box().rounded();
+
             // The boxes are shown for the widget that ui_root found under the cursor
             if (state.has_flag(visual_state::debug_hovered)) {
                 if (!cb.is_empty()) {
@@ -471,9 +471,9 @@ namespace tavros::ui
             }
 
             // The outline of the hit box is drawn for every widget
-            auto ob = m_border_box.expanded(static_cast<float>(k_debug_hit_box_line_thickness * 0.5));
-            auto ib = m_border_box.shrinked(static_cast<float>(k_debug_hit_box_line_thickness * 0.5));
-            r.quad(ob).cut_quad(ib).fill_color(k_debug_hit_box_color).draw();
+            auto ob = bb.expanded(static_cast<float>(k_debug_hit_box_line_thickness * 0.5));
+            auto ib = bb.shrinked(static_cast<float>(k_debug_hit_box_line_thickness * 0.5));
+            r.quad(ob.rounded()).cut_quad(ib.rounded()).fill_color(k_debug_hit_box_color).draw();
         }
 
         if (state.has_flag(visual_state::debug_show_info)) {
@@ -552,6 +552,11 @@ namespace tavros::ui
     }
 
     bool widget::on_key_press(const key_press_event_args&)
+    {
+        return false;
+    }
+
+    bool widget::on_command(const command_event_args&)
     {
         return false;
     }

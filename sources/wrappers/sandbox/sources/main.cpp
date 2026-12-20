@@ -43,7 +43,6 @@ namespace fs = tavros::filesystem;
 namespace rhi = tavros::renderer::rhi;
 
 
-
 static tavros::core::logger logger("main");
 //
 // namespace tavros::ui

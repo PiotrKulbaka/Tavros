@@ -74,6 +74,7 @@ namespace tavros::ui
 
         bool on_key_down(const keyboard_key_down_event_args& e) override;
         bool on_key_press(const key_press_event_args& e) override;
+        bool on_command(const command_event_args& e) override;
 
     protected:
         /// @brief Tells whether a character may be typed, pasted or set. Accepts everything by default.
