@@ -189,12 +189,11 @@ namespace tavros::ui
 
         // One pixel wide, snapped to the pixel grid to stay sharp
         const auto  box = m_line.caret_box();
-        const float x = std::round(box.min.x);
-        const aabb2 caret({x - 1.0f, std::round(box.min.y)}, {x + 1.0f, std::round(box.max.y)});
+        const aabb2 caret({std::round(box.min.x - 0.5f), std::round(box.min.y)}, {std::round(box.max.x + 0.5f), std::round(box.max.y)});
 
         auto& r = ctx.ui_renderer();
         r.push_scissor_rect(bounds());
-        r.rect(caret, radius4(0.0f)).fill_color(k_text_input_default_caret_color).draw();
+        r.rect(caret).fill_color(k_text_input_default_caret_color).draw();
         r.pop_scissor_rect();
     }
 

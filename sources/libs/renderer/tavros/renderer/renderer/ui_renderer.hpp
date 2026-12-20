@@ -183,6 +183,7 @@ namespace tavros::renderer
         core::item_view<draw_shape_t>   cut_shape;
         core::item_view<scissor_rect_t> scissor;
         int32                           z_order = 0;
+        float                           scale = 1.0f;
     };
 
     using ui_render_data_types = core::type_list<
@@ -288,6 +289,9 @@ namespace tavros::renderer
         void push_scissor_rect(geometry::aabb2 sc);
         void pop_scissor_rect() noexcept;
 
+        void  set_scale(float scale) noexcept;
+        float scale() const noexcept;
+
         [[nodiscard]] ui_render_data_t take() noexcept;
 
     private:
@@ -296,6 +300,7 @@ namespace tavros::renderer
         ui_render_data_t m_ui_render_data;
 
         core::vector<core::item_view<scissor_rect_t>> m_scissor_stack;
+        float                                         m_scale = 1.0f;
     };
 
 } // namespace tavros::renderer

@@ -30,6 +30,18 @@ namespace tavros::ui
         /// @brief Returns the displayed text.
         core::string_view text() const noexcept;
 
+        /// @brief Sets the number of visible text rows, zero means the height follows the text.
+        void set_rows(int32 rows);
+
+        /// @brief Returns the number of visible rows, zero means not set.
+        int32 rows() const noexcept;
+
+        /// @brief Sets the number of visible columns (font cells), zero means the width follows the text.
+        void set_columns(int32 columns);
+
+        /// @brief Returns the number of visible columns, zero means not set.
+        int32 columns() const noexcept;
+
         /// @brief Sets the position of the text block inside the content box.
         void set_text_alignment(text_align align) noexcept;
 
@@ -117,6 +129,8 @@ namespace tavros::ui
         text_edit          m_edit;
         math::vec2         m_origin_offset;
         float              m_dpi_multiplier;
+        int32              m_rows;
+        int32              m_columns;
 
         // What must be rebuilt: the font and the glyphs.
         // The layout is cached inside rich_text.

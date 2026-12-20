@@ -82,8 +82,6 @@ namespace tavros::ui
 
     label_edit::label_edit()
         : m_selection_color(k_label_edit_default_selection_color)
-        , m_rows(0)
-        , m_columns(0)
         , m_goal_x(-1.0f)
     {
         set_word_wrap(false);
@@ -97,34 +95,6 @@ namespace tavros::ui
     math::color32 label_edit::selection_color() const noexcept
     {
         return m_selection_color;
-    }
-
-    void label_edit::set_rows(size_t rows)
-    {
-        if (m_rows == rows) {
-            return;
-        }
-        m_rows = rows;
-        invalidate_layout();
-    }
-
-    size_t label_edit::rows() const noexcept
-    {
-        return m_rows;
-    }
-
-    void label_edit::set_columns(size_t columns)
-    {
-        if (m_columns == columns) {
-            return;
-        }
-        m_columns = columns;
-        invalidate_layout();
-    }
-
-    size_t label_edit::columns() const noexcept
-    {
-        return m_columns;
     }
 
     bool label_edit::insert_char(char32 c)
@@ -404,25 +374,6 @@ namespace tavros::ui
                     .text("X goal: ").val(m_goal_x).ln(2);
             // clang-format on
         }
-    }
-
-    math::vec2 label_edit::measure_content(ui_context& ctx, math::vec2 content_avail) noexcept
-    {
-        if (m_columns > 0) {
-            if (const float w = static_cast<float>(m_columns) * cell_width(); w > 0.0f) {
-                content_avail.x = w;
-            }
-        }
-
-        auto size = label::measure_content(ctx, content_avail);
-
-        if (m_columns > 0) {
-            size.x = static_cast<float>(m_columns) * cell_width();
-        }
-        if (m_rows > 0) {
-            size.y = static_cast<float>(m_rows) * line_height();
-        }
-        return size;
     }
 
     void label_edit::draw_selection(ui_context& ctx)

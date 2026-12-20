@@ -19,32 +19,23 @@ namespace tavros::ui
             }
             return found;
         }
-
-        /// Seconds of hovering before visual_state::debug_show_info is passed to the widget.
-        constexpr float k_debug_info_delay = 2.5f;
     } // namespace
 
     ui_root::ui_root(core::shared_ptr<renderer::render_system> rs)
         : m_rs(std::move(rs))
         , m_ctx(m_rs)
     {
-    }
-
-    ui_root::~ui_root() noexcept
-    {
-    }
-
-    void ui_root::set_root(widget* root) noexcept
-    {
-        m_root = root;
-        if (m_root) {
-            m_root->invalidate_layout();
-        }
+        m_root.set_border_color(math::colors::k_transparent);
+        m_root.set_background_color(math::colors::k_transparent);
+        m_root.set_border_radius(0.0f);
+        m_root.set_border(0.0f);
     }
 
     void ui_root::process_input(input::event_args_queue_view events) noexcept
     {
-        for (const auto& e : events) {
+        for (const auto& ce : events) {
+            auto e = ce;
+            e.vec /= m_scale;
             if (e.type == input::event_type::activate) {
                 m_is_active = true;
             }
@@ -59,7 +50,7 @@ namespace tavros::ui
                 m_is_mouse_over_window = true;
             }
 
-            m_input_router.process_input_event(m_root, e);
+            m_input_router.process_input_event(&m_root, e);
 
             // Force debug view
             if (e.type == input::event_type::key_up && e.key == input::keyboard_key::k_F2) {
@@ -82,18 +73,20 @@ namespace tavros::ui
 
     void ui_root::layout(geometry::aabb2 bounds) noexcept
     {
-        m_bounds = bounds;
-        m_has_bounds = true;
-        m_ctx.set_ui_bounds(bounds);
-        update_layout();
+        m_bounds = geometry::aabb2(bounds.min / m_scale, bounds.max / m_scale);
+        m_ctx.set_ui_bounds(m_bounds);
+
+        // The setters invalidate the layout only if the value has changed
+        m_root.set_size(m_bounds.size());
+        m_root.set_max_size(m_bounds.size());
+
+        // Measure first: in arrange() the layouters read the desired sizes of the children
+        m_root.measure(m_ctx, m_bounds.size());
+        m_root.arrange(m_bounds);
     }
 
     void ui_root::draw(float dt)
     {
-        if (!m_root) {
-            return;
-        }
-
         m_ctx.set_delta_time(dt);
         m_ctx.update_font_atlas();
 
@@ -102,35 +95,21 @@ namespace tavros::ui
         core::flags<visual_state> initial_state;
         if (m_debug_overlay) {
             if (m_is_mouse_over_window && m_is_active) {
-                m_debug_hovered = find_deepest_in_pos(m_root, m_input_router.mouse_pos());
+                m_debug_hovered = find_deepest_in_pos(&m_root, m_input_router.mouse_pos());
             }
             initial_state |= visual_state::debug_draw;
         }
 
         m_ctx.set_mouse_pos(m_input_router.mouse_pos());
+        m_ctx.ui_renderer().set_scale(m_scale);
 
-        draw_r(m_root, initial_state);
+        draw_r(&m_root, initial_state);
 
         if (m_debug_overlay) {
             m_ctx.overlay().draw_and_reset();
         }
 
         m_rs->add_data(renderer::fd_ui_draw_data{std::move(m_ctx.ui_renderer().take())});
-    }
-
-    void ui_root::update_layout() noexcept
-    {
-        if (!m_root || !m_has_bounds) {
-            return;
-        }
-
-        // The setters invalidate the layout only if the value has changed
-        m_root->set_size(m_bounds.size());
-        m_root->set_max_size(m_bounds.size());
-
-        // Measure first: in arrange() the layouters read the desired sizes of the children
-        m_root->measure(m_ctx, m_bounds.size());
-        m_root->arrange(m_bounds);
     }
 
     void ui_root::draw_r(widget* node, core::flags<visual_state> inherited_state)

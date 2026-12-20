@@ -28,7 +28,7 @@ namespace tavros::ui
 
         core::string_view name() const noexcept;
 
-        // ---------------------------------------------------------------- Visibility and enabling
+        // ---------------- Visibility and enabling ----------------
 
         /// @brief Sets the own visibility flag. A hidden widget and its subtree are not drawn and receive no input.
         void set_visible(bool v) noexcept;
@@ -48,7 +48,7 @@ namespace tavros::ui
         /// @brief Returns true if the widget and all its parents are visible and enabled.
         bool is_active() const noexcept;
 
-        // ---------------------------------------------------------------- Size constraints
+        // ---------------- Size constraints ----------------
 
         /// @brief Sets the explicit size, zero on an axis means "by content".
         void set_size(math::vec2 size) noexcept;
@@ -68,7 +68,7 @@ namespace tavros::ui
         /// @brief Returns the maximum size.
         math::vec2 max_size() const noexcept;
 
-        // ---------------------------------------------------------------- Spacing
+        // ---------------- Spacing ----------------
 
         /// @brief Sets the space outside the widget.
         void set_margin(const thickness4& margin) noexcept;
@@ -82,7 +82,7 @@ namespace tavros::ui
         /// @brief Returns the space between the bounds and the content.
         thickness4 padding() const noexcept;
 
-        // ---------------------------------------------------------------- Boxes
+        // ---------------- Boxes ----------------
 
         /// @brief Returns the bounds expanded by the margin. Used by containers for spacing.
         aabb2 margin_box() const noexcept;
@@ -93,7 +93,7 @@ namespace tavros::ui
         /// @brief Returns the area for the content and the children: the bounds without the padding.
         aabb2 content_box() const noexcept;
 
-        // ---------------------------------------------------------------- Alignment
+        // ---------------- Alignment ----------------
 
         /// @brief Sets the horizontal alignment of the widget inside its parent.
         void set_horizontal_alignment(h_alignment align) noexcept;
@@ -107,7 +107,7 @@ namespace tavros::ui
         /// @brief Returns the vertical alignment of the widget inside its parent.
         v_alignment vertical_alignment() const noexcept;
 
-        // ---------------------------------------------------------------- Layout
+        // ---------------- Layout ----------------
 
         /**
          * @brief Sets the layouter that places the children, nullptr restores the simple layout.
@@ -167,7 +167,7 @@ namespace tavros::ui
          */
         void arrange(aabb2 final_bounds) noexcept;
 
-        // ---------------------------------------------------------------- Drawing and hit testing
+        // ---------------- Drawing and hit testing ----------------
 
         /**
          * @brief Renders the widget and its children.
@@ -187,7 +187,7 @@ namespace tavros::ui
         /// @brief Tells whether the widget takes part in the given kind of input routing. False by default.
         virtual bool supports(widget_capability capability) const noexcept;
 
-        // ---------------------------------------------------------------- Mouse events
+        // ---------------- Mouse events ----------------
 
         /// @brief A mouse button is pressed over the widget or while it holds the capture. Return true to capture the mouse.
         virtual bool on_mouse_down(const mouse_down_event_args&);
@@ -216,7 +216,7 @@ namespace tavros::ui
         /// @brief The pointer left the widget.
         virtual void on_mouse_leave(const mouse_leave_event_args&);
 
-        // ---------------------------------------------------------------- Focus and keyboard events
+        // ---------------- Focus and keyboard events ----------------
 
         /// @brief The widget received the keyboard focus.
         virtual void on_focus_gained();
@@ -233,7 +233,7 @@ namespace tavros::ui
         /// @brief A character is typed while the widget or its child holds the focus.
         virtual bool on_key_press(const key_press_event_args&);
 
-        // ---------------------------------------------------------------- Commands
+        // ---------------- Commands ----------------
 
         /**
          * @brief A system command (copy, paste, ...) for the focused widget or its parents.

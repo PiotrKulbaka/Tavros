@@ -24,6 +24,7 @@ namespace tavros::system::win32
         void          set_size(int32 width, int32 height, bool client_rect) override;
         math::isize2  get_size(bool client_rect) const override;
         float         dpi() const noexcept override;
+        float         scale() const noexcept override;
 
         void set_enabled(bool enable) override;
         bool is_enabled() const override;

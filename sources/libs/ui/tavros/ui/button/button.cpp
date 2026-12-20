@@ -16,6 +16,7 @@ namespace tavros::ui
         set_border_radius(k_button_default_border_radius);
         set_border(k_button_default_border_thickness);
         set_padding(k_button_default_padding);
+        set_margin(k_button_default_margin);
         add_child(&m_label);
     }
 

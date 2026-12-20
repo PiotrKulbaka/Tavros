@@ -22,19 +22,10 @@ namespace tavros::ui
 
         renderer::ui_renderer& ui_renderer() noexcept;
 
-        void set_dpi(float dpi) noexcept
+        float pt_to_dp(float pt) const noexcept
         {
-            m_dpi = dpi;
-        }
-
-        float dpi() const noexcept
-        {
-            return m_dpi;
-        }
-
-        float pt_to_px(float pt) const noexcept
-        {
-            return pt * m_dpi / 72.0f;
+            constexpr float k_dp_per_pt = 96.0f / 72.0f;
+            return pt * k_dp_per_pt;
         }
 
         void set_delta_time(float dt) noexcept
@@ -95,6 +86,7 @@ namespace tavros::ui
 
         renderer::ui_renderer m_ui_renderer;
         float                 m_dpi = 48.0f;
+        float                 m_scale = 1.0f;
         float                 m_delta_time = 0.0f;
         assets::font_atlas    m_font_atlas;
         renderer::texture_ref m_fonts_texture;

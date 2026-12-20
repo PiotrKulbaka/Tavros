@@ -62,6 +62,10 @@ namespace tavros::renderer
         shape_t   cut_shape;
         sprite_t  sprite; // z index stored here
         scissor_t scissor;
+        float     scale = 0.0f;
+        uint32    _pad0 = 0;
+        uint32    _pad1 = 0;
+        uint32    _pad2 = 0;
     };
 
     struct ui_render_pass::ui_batch_textures
@@ -307,6 +311,7 @@ namespace
         build_shape(d, cmd.cut_shape, e.cmd.cut_shape, e.tex.cut_sdf, white_tex);
 
         e.cmd.sprite.z_index = cmd.z_order;
+        e.cmd.scale = cmd.scale;
 
         if (cmd.sprite.valid()) {
             const auto& sp = d[cmd.sprite];

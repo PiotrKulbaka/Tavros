@@ -1710,35 +1710,7 @@ public:
         // draw_world_axis({m_input_manager.window_size().width - 120.0f, 120.0f}, 90.0f);
 
 
-        static float  fps_timer = 0.0f;
-        static uint32 fps_frames = 0;
-        static uint32 fps = 0;
-
-        fps_timer += delta_time_sec;
-        ++fps_frames;
-
-        if (fps_timer >= 1.0f) {
-            fps = fps_frames;
-            fps_frames = 0;
-            fps_timer = 0.0f;
-        }
-
-
-        tavros::core::long_string lb_text;
-        const auto                cam_pos = m_free_cam.camera().position();
-        lb_text.fprint("Frame number: {}\nFPS: {}\nMouse pos: x={:.1f}   y={:.1f}\nCamera position: x={:.3f}   y={:.3f}   z={:.3f}", m_frame_number, fps, m_input_manager.mouse_pos().x, m_input_manager.mouse_pos().y, cam_pos.x, cam_pos.y, cam_pos.z);
-
-
-        m_label1.set_text(lb_text);
-        m_label1.set_font_color(rainbow_color(time_sec));
-
-        // if (static_cast<int32>(time_sec) % 10 < 5) {
-        //     m_label1.set_font_size(18.0f);
-        //     m_label1.set_text("Пример текста размером 18 pt.\nВторая строка для сравнения.");
-        // } else {
-        //     m_label1.set_font_size(24.0f);
-        //     m_label1.set_text("Пример текста размером 24 pt.\nВторая строка для сравнения.");
-        // }
+        update_hud(delta_time_sec);
 
         m_ui->layout({0.0f, 0.0f, static_cast<float>(m_input_manager.window_size().width), static_cast<float>(m_input_manager.window_size().height)});
         m_ui->draw(delta_time_sec);
@@ -1756,6 +1728,165 @@ private:
     // ==================================================================
     // Init helpers
     // ==================================================================
+
+    // ==================================================================
+    // UI style
+    // ==================================================================
+
+    static tavros::math::color32 fps_color(uint32 fps)
+    {
+        using tavros::math::color32;
+        if (fps == 0) {
+            return color32(170, 176, 190, 255); // not measured yet
+        }
+        if (fps > 55) {
+            return color32(88, 214, 141, 255); // 60 / 120+: good
+        }
+        if (fps >= 30) {
+            return color32(244, 208, 63, 255); // 30..55: acceptable
+        }
+        return color32(236, 95, 95, 255);      // the rest: bad
+    }
+
+    void init_hud()
+    {
+        using namespace tavros::ui;
+        using tavros::math::color32;
+
+        const auto text_color = color32(214, 219, 230, 255);
+        const auto dim_color = color32(140, 148, 165, 255);
+        const auto line_color = color32(255, 255, 255, 40);
+
+        // Axis colors, the same hues as the world grid but brighter to be readable on the dark panel
+        const auto x_color = color32(240, 98, 120, 255);
+        const auto y_color = color32(140, 200, 70, 255);
+        const auto z_color = color32(90, 170, 240, 255);
+
+        m_hud_panel.set_horizontal_alignment(h_alignment::right);
+        m_hud_panel.set_vertical_alignment(v_alignment::top);
+        m_hud_panel.set_margin(12.0f);
+        m_hud_panel.set_padding(14.0f);
+        m_hud_panel.set_background_color(color32(14, 16, 22, 170)); // translucent
+        m_hud_panel.set_border_color(color32(255, 255, 255, 36));
+        m_hud_panel.set_border(1.0f);
+        m_hud_panel.set_border_radius(8.0f);
+        m_hud_panel.set_layouter(tavros::core::make_unique<linear_layouter>());
+
+        // Invisible horizontal container: no background, no border, no padding
+        // NOTE: adjust the layouter line to your linear_layouter API for horizontal direction
+        auto setup_row = [](panel& row) {
+            row.set_background_color(color32(0, 0, 0, 0));
+            row.set_border(0.0f);
+            row.set_padding(0.0f);
+            row.set_layouter(tavros::core::make_unique<linear_layouter>(content_orient::horizontal));
+        };
+        setup_row(m_hud_row_fps);
+        setup_row(m_hud_row_info);
+
+        // Only the width is fixed (0 = by content), so the row does not jitter when the numbers change
+        auto setup = [](label& l, int width, float font_size, color32 color) {
+            // l.set_size({width, 0.0f});
+            l.set_columns(12);
+            l.set_font_size(font_size);
+            l.set_font_color(color);
+            l.set_margin({20.0f, 2.0f});
+        };
+
+        // Title
+        setup(m_hud_title, 0.0f, 11.0f, dim_color);
+        m_hud_title.set_size({0.0f, 0.0f}); // the title may take its natural size
+        m_hud_title.set_text("PERFORMANCE");
+
+        // Row 1: FPS + frame time (colored by FPS in update_hud)
+        setup(m_hud_fps, 90.0f, 13.0f, text_color);
+        setup(m_hud_frame_time, 150.0f, 13.0f, text_color);
+        m_hud_fps.set_text("FPS: --");
+        m_hud_frame_time.set_text("Frame time: --");
+
+        // Row 2: frame number, mouse, camera X Y Z
+        setup(m_hud_frame_no, 100.0f, 13.0f, text_color);
+        setup(m_hud_mouse, 130.0f, 13.0f, text_color);
+        setup(m_hud_cam_x, 80.0f, 13.0f, x_color);
+        setup(m_hud_cam_y, 80.0f, 13.0f, y_color);
+        setup(m_hud_cam_z, 80.0f, 13.0f, z_color);
+        m_hud_frame_no.set_text("Frame: --");
+        m_hud_mouse.set_text("Mouse: --");
+        m_hud_cam_x.set_text("X: --");
+        m_hud_cam_y.set_text("Y: --");
+        m_hud_cam_z.set_text("Z: --");
+
+        for (auto* sep : {&m_hud_sep1, &m_hud_sep2}) {
+            sep->set_color(line_color);
+            sep->set_thickness(1.0f);
+            sep->set_spacing(6.0f);
+        }
+
+        m_hud_row_fps.add_child(&m_hud_fps);
+        m_hud_row_fps.add_child(&m_hud_frame_time);
+
+        m_hud_row_info.add_child(&m_hud_frame_no);
+        m_hud_row_info.add_child(&m_hud_mouse);
+        m_hud_row_info.add_child(&m_hud_cam_x);
+        m_hud_row_info.add_child(&m_hud_cam_y);
+        m_hud_row_info.add_child(&m_hud_cam_z);
+
+        m_hud_panel.add_child(&m_hud_title);
+        m_hud_panel.add_child(&m_hud_sep1);
+        m_hud_panel.add_child(&m_hud_row_fps);
+        m_hud_panel.add_child(&m_hud_sep2);
+        m_hud_panel.add_child(&m_hud_row_info);
+    }
+
+    void update_hud(float delta_time_sec)
+    {
+        m_fps_timer += delta_time_sec;
+        ++m_fps_frames;
+
+        // FPS and frame time are refreshed once per second
+        if (m_fps_timer >= 1.0f) {
+            m_fps = m_fps_frames;
+            m_frame_ms = 1000.0f * m_fps_timer / static_cast<float>(m_fps_frames);
+            m_fps_frames = 0;
+            m_fps_timer = 0.0f;
+
+            const auto color = fps_color(m_fps);
+
+            tavros::core::long_string fps_text;
+            fps_text.fprint("FPS: {}", m_fps);
+            m_hud_fps.set_text(fps_text);
+            m_hud_fps.set_font_color(color);
+
+            tavros::core::long_string ft_text;
+            ft_text.fprint("Frame time: {:.2f} ms", m_frame_ms);
+            m_hud_frame_time.set_text(ft_text);
+            m_hud_frame_time.set_font_color(color);
+        }
+
+        const auto cam_pos = m_free_cam.camera().position();
+        const auto mouse = m_input_manager.mouse_pos();
+
+        tavros::core::long_string t;
+
+        t.clear();
+        t.fprint("Frame: {}", m_frame_number);
+        m_hud_frame_no.set_text(t);
+
+        t.clear();
+        t.fprint("Mouse: {:.0f} {:.0f}", mouse.x, mouse.y);
+        m_hud_mouse.set_text(t);
+
+        t.clear();
+        t.fprint("X: {:.2f}", cam_pos.x);
+        m_hud_cam_x.set_text(t);
+
+        t.clear();
+        t.fprint("Y: {:.2f}", cam_pos.y);
+        m_hud_cam_y.set_text(t);
+
+        t.clear();
+        t.fprint("Z: {:.2f}", cam_pos.z);
+        m_hud_cam_z.set_text(t);
+    }
 
     void init_graphics()
     {
@@ -1790,240 +1921,142 @@ private:
         rm->set_material_load_params({}, 1, rhi::pixel_format::none);
 
         m_ui = tavros::core::make_unique<tavros::ui::ui_root>(m_renderer);
-        m_ui->set_root(&m_root_panel);
-        m_ui->set_dpi(dpi());
-        m_root_panel.set_padding({16.0f});
+        m_ui->set_scale(scale());
 
-        m_root_panel.add_child(&m_label1);
-        m_root_panel.add_child(&m_label2);
-        m_root_panel.add_child(&m_button1);
-        m_root_panel.add_child(&m_checkbox1);
-        m_root_panel.add_child(&m_checkbox2);
-        m_root_panel.add_child(&m_checkbox3);
-        m_root_panel.add_child(&m_separator);
-        m_root_panel.add_child(&m_radio_button1);
-        m_root_panel.add_child(&m_radio_button2);
-        m_root_panel.add_child(&m_radio_button3);
-        m_root_panel.add_child(&m_radio_button4);
-        m_root_panel.add_child(&m_radio_button5);
-        m_root_panel.add_child(&m_image_view);
-        m_root_panel.add_child(&m_text_input1);
-        m_root_panel.add_child(&m_text_input2);
+        using tavros::math::color32;
+        using namespace tavros::ui;
 
-        m_checkbox1.set_text("Checkbox 1");
+        // Root only holds the two overlays: the menu on the left, the HUD on the right
+        m_ui->root().add_child(&m_menu_panel);
+        m_ui->root().add_child(&m_hud_panel);
+
+        init_hud();
+
+        // ---- Menu card ----
+        m_menu_panel.set_horizontal_alignment(h_alignment::left);
+        m_menu_panel.set_vertical_alignment(v_alignment::top);
+        m_menu_panel.set_margin(12.0f);
+        m_menu_panel.set_padding(18.0f);
+        m_menu_panel.set_background_color(color32(14, 16, 22, 150));
+        m_menu_panel.set_border_color(color32(255, 255, 255, 36));
+        m_menu_panel.set_border(1.0f);
+        m_menu_panel.set_border_radius(10.0f);
+        m_menu_panel.set_layouter(tavros::core::make_unique<linear_layouter>());
+
+        const auto line_color = color32(255, 255, 255, 40);
+        for (auto* sep : {&m_separator, &m_separator2, &m_separator3}) {
+            sep->set_color(line_color);
+            sep->set_thickness(1.0f);
+            sep->set_spacing(10.0f);
+        }
+
+        m_label1.set_text("Tavros UI");
+        m_label1.set_font_size(22.0f);
+        m_label1.set_font_color(color32(236, 240, 248, 255));
+
+        m_label2.set_text("Every action is written to the log");
+        m_label2.set_font_size(12.0f);
+        m_label2.set_font_color(color32(140, 148, 165, 255));
+
+        m_menu_panel.add_child(&m_label1);
+        m_menu_panel.add_child(&m_label2);
+        m_menu_panel.add_child(&m_separator);
+
+        m_menu_panel.add_child(&m_checkbox1);
+        m_menu_panel.add_child(&m_checkbox2);
+        m_menu_panel.add_child(&m_checkbox3);
+        m_menu_panel.add_child(&m_separator2);
+
+        m_menu_panel.add_child(&m_radio_button1);
+        m_menu_panel.add_child(&m_radio_button2);
+        m_menu_panel.add_child(&m_radio_button3);
+        m_menu_panel.add_child(&m_radio_button4);
+        m_menu_panel.add_child(&m_radio_button5);
+        m_menu_panel.add_child(&m_separator3);
+
+        m_menu_panel.add_child(&m_image_view);
+        m_menu_panel.add_child(&m_button1);
+        m_menu_panel.add_child(&m_btn_reset_cam);
+        m_menu_panel.add_child(&m_btn_next_sky);
+        m_menu_panel.add_child(&m_btn_copy);
+        m_menu_panel.add_child(&m_btn_paste);
+        m_menu_panel.add_child(&m_btn_clear);
+        m_menu_panel.add_child(&m_text_input1);
+
+        m_checkbox1.set_text("Show metrics panel");
         m_checkbox2.set_text("Checkbox 2");
         m_checkbox3.set_text("Checkbox 3");
-        m_radio_button1.set_text("Radio button option one");
-        m_radio_button2.set_text("Second option");
-        m_radio_button3.set_text("Опция номер три!");
-        m_radio_button4.set_text("Четыре!");
-        m_radio_button5.set_text("FIVE");
+        m_radio_button1.set_text("Image: scale");
+        m_radio_button2.set_text("Image: fit");
+        m_radio_button3.set_text("Image: fill");
+        m_radio_button4.set_text("Image: rainbow tint");
+        m_radio_button5.set_text("Image: fill (again)");
 
-
-        m_text_input1.set_columns(80);
-        m_text_input1.set_rows(12);
+        m_text_input1.set_columns(60);
+        m_text_input1.set_rows(8);
         m_text_input1.set_text(tavros::renderer::dbg::generate_lorem_ipsum(100));
 
-        auto checkbox_toggled = [](tavros::ui::checkbox& cb) {
+        // ---- Interactions ----
+        auto checkbox_toggled = [](checkbox& cb) {
             logger.debug("{} is toggled to {}", cb.name(), cb.is_checked());
         };
-        m_checkbox1.set_on_toggled(checkbox_toggled);
+        m_checkbox1.set_name("cb_metrics");
+        m_checkbox1.set_checked(true);
+        m_checkbox1.set_on_toggled([this](checkbox& cb) {
+            logger.debug("Metrics panel: {}", cb.is_checked() ? "shown" : "hidden");
+            m_hud_panel.set_visible(cb.is_checked());
+        });
         m_checkbox2.set_on_toggled(checkbox_toggled);
         m_checkbox3.set_on_toggled(checkbox_toggled);
 
+        // radio buttons: keep your existing radio_button_checked lambda + set_on_checked / set_name
 
-        auto radio_button_checked = [&](tavros::ui::radio_button& rb) {
-            logger.debug("{} is changed to {}", rb.name(), rb.is_checked());
-            if (rb.name().find("1") != tavros::core::string_view::npos) {
-                m_image_view.set_scale_mode(tavros::ui::image_scale_mode::scale);
-            } else if (rb.name().find("2") != tavros::core::string_view::npos) {
-                m_image_view.set_scale_mode(tavros::ui::image_scale_mode::fit);
-            } else if (rb.name().find("3") != tavros::core::string_view::npos) {
-                m_image_view.set_scale_mode(tavros::ui::image_scale_mode::fill);
-            } else if (rb.name().find("4") != tavros::core::string_view::npos) {
-                m_image_view.set_tint(rainbow_color(time_sec));
-            } else if (rb.name().find("5") != tavros::core::string_view::npos) {
-                m_image_view.set_scale_mode(tavros::ui::image_scale_mode::fill);
-            }
-        };
-        m_radio_button1.set_on_checked(radio_button_checked);
-        m_radio_button2.set_on_checked(radio_button_checked);
-        m_radio_button3.set_on_checked(radio_button_checked);
-        m_radio_button4.set_on_checked(radio_button_checked);
-        m_radio_button5.set_on_checked(radio_button_checked);
-        m_radio_button1.set_name("rb1");
-        m_radio_button2.set_name("rb2");
-        m_radio_button3.set_name("rb3");
-        m_radio_button4.set_name("rb4");
-        m_radio_button5.set_name("rb5");
-
-        m_label1.set_horizontal_alignment(tavros::ui::h_alignment::center);
-        m_label1.set_vertical_alignment(tavros::ui::v_alignment::bottom);
-        m_label1.set_text_alignment(tavros::ui::text_align::right);
-        m_label1.set_padding(18.0f);
-        m_label1.set_margin(25.0f);
-        // m_label1.set_size({220.0f, 100.0f});
-
-        m_label2.set_horizontal_alignment(tavros::ui::h_alignment::right);
-        m_label2.set_vertical_alignment(tavros::ui::v_alignment::bottom);
-        m_label2.set_padding(12.0f);
-        m_label2.set_margin(25.0f);
-
-        m_button1.label().set_text("Hello World!");
-        m_button1.set_on_click([&](tavros::ui::button& b) {
-            logger.debug("Button {} is clicked.", b.name());
+        m_button1.label().set_text("Change image");
+        m_button1.set_on_click([this](button& b) {
+            logger.debug("Button '{}' is clicked.", b.name());
             m_image_view.set_image(m_ui_texture2->gpu_texture(), {381, 955}, {124, 56});
             m_image_view.set_size({200, 0});
         });
 
+        m_btn_reset_cam.label().set_text("Reset camera");
+        m_btn_reset_cam.set_on_click([this](button&) {
+            logger.info("Camera reset");
+            m_cam_animator.stop();
+            m_free_cam.set_pivot(tavros::math::vec3(0.0f));
+            m_free_cam.set_orbit_dist(30.0f);
+            m_free_cam.set_orientation(tavros::math::quat::look_rotation(tavros::math::vec3(-1.0f, -1.0f, -0.5f), tavros::math::vec3(0.0f, 0.0f, 1.0f)));
+        });
 
-        m_root_panel.set_layouter(tavros::core::make_unique<tavros::ui::linear_layouter>());
+        m_btn_next_sky.label().set_text("Next skybox");
+        m_btn_next_sky.set_on_click([this](button&) {
+            m_sky_index = (m_sky_index + 1) % static_cast<int32>(m_sky_textures.size());
+            logger.info("Skybox index: {}", m_sky_index);
+        });
 
-        //// m_root_view.insert_last_child(&m_axis_gizmo_view);
-        //// m_root_view.insert_last_child(&m_button1);
-        // //  m_root_view.insert_last_child(&m_checkbox1);
-        // //  m_root_view.insert_last_child(&m_splitter_view);
-        // m_root_view.add_child(&m_label);
-        // m_root_view.insert_last_child(&m_horiz_view);
-        // // m_root_view.insert_last_child(&m_panel1);
+        m_btn_copy.label().set_text("Copy text to clipboard");
+        m_btn_copy.set_on_click([this](button&) {
+            auto&      cb = tavros::system::application::instance().get_clipboard();
+            const bool ok = cb.set_text(m_text_input1.text());
+            logger.info("Copy to clipboard: {}", ok ? "ok" : "failed");
+        });
 
-        // m_horiz_view.set_margin({10, 10, 10, 10});
+        m_btn_paste.label().set_text("Paste from clipboard");
+        m_btn_paste.set_on_click([this](button&) {
+            auto&                cb = tavros::system::application::instance().get_clipboard();
+            tavros::core::string text;
+            if (cb.get_text(text)) {
+                m_text_input1.set_text(text);
+                logger.info("Pasted {} bytes from clipboard", text.size());
+            } else {
+                logger.warning("Clipboard has no text");
+            }
+        });
 
-        // // m_splitter_view.add_child(&m_vert_view);
-        // m_vert_view.set_padding({16.0f});
-        // m_vert_view.set_content_orientation(tavros::ui::content_orient::vertical);
-        // //  m_vert_view.add_child(&m_radio_button1);
-        // // m_vert_view.add_child(&m_radio_button2);
-        // // m_vert_view.add_child(&m_radio_button3);
-        // // m_vert_view.add_child(&m_text_input_view);
-        // // m_vert_view.add_child(&m_drag_value_view_X);
-        // // m_vert_view.add_child(&m_drag_value_view_Y);
-        // // m_vert_view.add_child(&m_drag_value_view_Z);
-        // // m_vert_view.add_child(&m_tree_view);
-
-
-        // m_radio_button1.set_checked(true); // после добавления в родителя
-
-        // auto on_select = [](tavros::ui::view* rb) { /* rb->text() */ };
-        // m_radio_button1.set_on_select(on_select);
-        // m_radio_button2.set_on_select(on_select);
-        // m_radio_button3.set_on_select(on_select);
-        // m_radio_button1.set_padding({0.0f, 8.0f});
-        // m_radio_button2.set_padding({10.0f, 8.0f});
-        // m_radio_button3.set_padding({0.0f, 8.0f});
-
-
-        // m_text_input_view.set_placeholder("Плейсхолдер");
-        // m_text_input_view.set_on_change([](tavros::ui::text_input_view*, tavros::core::string_view value) {
-        // });
-        // m_text_input_view.set_on_submit([](tavros::ui::text_input_view*, tavros::core::string_view value) {
-        // });
-        // m_text_input_view.set_padding({8});
-
-
-        // m_label.set_font_family("fnt.roboto_medium");
-        // m_label.set_font_size(12.0f);
-        // m_label.set_margin(16.0f);
-        // m_label.set_padding({8.0f});
-        // m_label.set_horizontal_alignment(tavros::ui::h_alignment::right);
-        // m_label.set_word_wrap(true);
-        // // m_label.set_size({150000.0f, 0});
-
-        // m_panel1.set_min_size({100, 200});
-
-        // m_button1.set_size({320, 80});
-        // m_button1.set_on_click([](tavros::ui::view* v) {
-        //     if (auto* btn = v->as_button()) {
-        //         btn->set_text("Click me again!");
-        //     }
-        //     ::logger.info("The BUTTON was clicked!");
-        // });
-        // m_button1.set_style_metrics_enabled(false);
-        // m_button1.set_text("Hello button!");
-        // m_button1.set_border(2);
-        // m_button1.set_font_size(12.0f);
-
-
-        // m_checkbox1.set_text("Показывать сетку");
-        // m_checkbox1.set_checked(true); // on_change не вызывает
-        // m_checkbox1.set_on_change([](tavros::ui::view*, bool checked) { /* ... */ });
-
-        // m_cam_animator.set_on_update([this](const tavros::math::quat& q) {
-        //     m_free_cam.set_orientation(q);
-        // });
-        // m_axis_gizmo_view.set_on_axis_click([this](tavros::ui::axis_gizmo_view*, tavros::ui::gizmo_axis axis) {
-        //     m_cam_animator.start(
-        //         m_free_cam.camera().orientation(),
-        //         axis_view_orientation(axis),
-        //         0.35f
-        //     );
-        // });
-        // m_axis_gizmo_view.set_on_orbit([this](tavros::ui::axis_gizmo_view*, tavros::math::vec2 delta) {
-        //     m_cam_animator.stop();
-        //     m_free_cam.rotate(delta);
-        // });
-        // m_axis_gizmo_view.set_horizontal_alignment(tavros::ui::h_alignment::right);
-        // m_axis_gizmo_view.set_size({240, 240});
-
-
-        // m_drag_value_view_X.set_label("X");
-        // m_drag_value_view_X.set_label_color(tavros::math::color32(0xFF533AA7));
-        // m_drag_value_view_X.set_speed(0.01);  // единиц на пиксель
-        // m_drag_value_view_X.set_step(0.1);
-        // m_drag_value_view_X.set_precision(2); // 0 для целых
-        // m_drag_value_view_X.set_on_change([this](tavros::ui::drag_value_view*, double v) {
-        //     auto p = m_free_cam.pivot();
-        //     m_free_cam.set_pivot(tavros::math::vec3(v, p.y, p.z));
-        // });
-
-        // m_drag_value_view_Y.set_label("Y");
-        // m_drag_value_view_Y.set_label_color(tavros::math::color32(0xFF23B06B));
-        // m_drag_value_view_Y.set_speed(0.01);  // единиц на пиксель
-        // m_drag_value_view_Y.set_step(0.1);
-        // m_drag_value_view_Y.set_precision(2); // 0 для целых
-        // m_drag_value_view_Y.set_on_change([this](tavros::ui::drag_value_view*, double v) {
-        //     auto p = m_free_cam.pivot();
-        //     m_free_cam.set_pivot(tavros::math::vec3(p.x, v, p.z));
-        // });
-
-        // m_drag_value_view_Z.set_label("Z");
-        // m_drag_value_view_Z.set_label_color(tavros::math::color32(0xFFBE833A));
-        // m_drag_value_view_Z.set_speed(0.01);  // единиц на пиксель
-        // m_drag_value_view_Z.set_step(0.1);
-        // m_drag_value_view_Z.set_precision(2); // 0 для целых
-        // m_drag_value_view_Z.set_on_change([this](tavros::ui::drag_value_view*, double v) {
-        //     auto p = m_free_cam.pivot();
-        //     m_free_cam.set_pivot(tavros::math::vec3(p.x, p.y, v));
-        // });
-
-
-        // enum : tavros::ui::tree_icon_id
-        // {
-        //     icon_folder = 1,
-        //     icon_folder_open,
-        //     icon_file
-        // }; // 0: без иконки
-
-        // m_tree_view.set_icon(icon_folder, "tex.icon-folder-closed"); // загрузится в resolve
-        // m_tree_view.set_icon(icon_folder_open, "tex.icon-folder-open");
-        // m_tree_view.set_icon(icon_file, "tex.icon-file");
-
-        // auto& src = m_tree_view.model().root();
-        // src.expanded_icon = icon_folder_open;
-
-        // const tavros::ui::file_tree_icons icons{icon_folder, icon_folder_open, icon_file};
-
-        // set_root_directory(m_tree_view.model(), "C:\\Users\\Piotr\\Desktop\\Tavros", icons);
-
-        // m_tree_view.set_on_select([](tavros::ui::tree_view*, tavros::ui::tree_node& node) { /* node.text, node.data */ });
-        // m_tree_view.set_on_activate([](tavros::ui::tree_view*, tavros::ui::tree_node& node) { /* открыть файл */ });
-
-
-        // m_splitter_view.set_first_size(220); // дерево: 220pt
-        // m_splitter_view.set_min_sizes(120, 300);
-
-        // m_splitter_view.set_second_size(260); // инспектор: 260pt
-        // m_splitter_view.set_min_sizes(200, 180);
+        m_btn_clear.label().set_text("Clear text");
+        m_btn_clear.set_on_click([this](button&) {
+            logger.info("Text cleared");
+            m_text_input1.set_text("");
+        });
     }
 
     // ==================================================================
@@ -2064,26 +2097,6 @@ private:
             if (m_smp_index >= static_cast<int32>(tavros::renderer::sampler_preset::count)) {
                 m_smp_index = 0;
             }
-        }
-
-        if (m_input_manager.is_key_just_pressed(tavros::input::keyboard_key::k_1)) {
-            // m_label.set_font("asdafadfasdfaerwtqgsafv");
-        }
-
-        if (m_input_manager.is_key_just_pressed(tavros::input::keyboard_key::k_2)) {
-            m_label1.set_font_family("fnt.droid_sans");
-        }
-
-        if (m_input_manager.is_key_just_pressed(tavros::input::keyboard_key::k_3)) {
-            m_label1.set_font_family("fnt.home_video");
-        }
-
-        if (m_input_manager.is_key_just_pressed(tavros::input::keyboard_key::k_4)) {
-            m_label1.set_font_family("fnt.noto_sans_regular");
-        }
-
-        if (m_input_manager.is_key_just_pressed(tavros::input::keyboard_key::k_5)) {
-            m_label1.set_font_family("fnt.roboto_medium");
         }
     }
 
@@ -2191,22 +2204,51 @@ private:
 
     tavros::core::unique_ptr<tavros::ui::ui_root> m_ui;
 
-    tavros::ui::panel        m_root_panel;
-    tavros::ui::label        m_label1;
-    tavros::ui::label        m_label2;
+    // -- UI: containers --
+    tavros::ui::panel     m_menu_panel;
+    tavros::ui::separator m_separator;
+    tavros::ui::separator m_separator2;
+    tavros::ui::separator m_separator3;
+
+    tavros::ui::button       m_btn_reset_cam;
     tavros::ui::button       m_button1;
-    tavros::ui::checkbox     m_checkbox1;
-    tavros::ui::checkbox     m_checkbox2;
-    tavros::ui::checkbox     m_checkbox3;
+    tavros::ui::button       m_btn_next_sky;
+    tavros::ui::button       m_btn_copy;
+    tavros::ui::button       m_btn_paste;
+    tavros::ui::button       m_btn_clear;
     tavros::ui::radio_button m_radio_button1;
     tavros::ui::radio_button m_radio_button2;
     tavros::ui::radio_button m_radio_button3;
     tavros::ui::radio_button m_radio_button4;
     tavros::ui::radio_button m_radio_button5;
-    tavros::ui::separator    m_separator;
-    tavros::ui::image_view   m_image_view;
+    tavros::ui::checkbox     m_checkbox1;
+    tavros::ui::checkbox     m_checkbox2;
+    tavros::ui::checkbox     m_checkbox3;
     tavros::ui::text_input   m_text_input1;
-    tavros::ui::text_input   m_text_input2;
+    tavros::ui::image_view   m_image_view;
+
+    // -- UI: metrics HUD --
+    tavros::ui::panel     m_hud_panel;
+    tavros::ui::label     m_hud_title;
+    tavros::ui::label     m_label1;
+    tavros::ui::label     m_label2;
+    tavros::ui::separator m_hud_sep1;
+    tavros::ui::separator m_hud_sep2;
+    tavros::ui::label     m_hud_fps;
+    tavros::ui::label     m_hud_frame_time;
+    tavros::ui::label     m_hud_frame_no;
+    tavros::ui::label     m_hud_mouse;
+    tavros::ui::panel     m_hud_row_fps;  // FPS + frame time
+    tavros::ui::panel     m_hud_row_info; // frame number + mouse + camera XYZ
+
+    tavros::ui::label m_hud_cam_x;
+    tavros::ui::label m_hud_cam_y;
+    tavros::ui::label m_hud_cam_z;
+
+    float  m_fps_timer = 0.0f;
+    uint32 m_fps_frames = 0;
+    uint32 m_fps = 0;
+    float  m_frame_ms = 0.0f;
 
 
     tavros::renderer::dbg::rotation_animator m_cam_animator;

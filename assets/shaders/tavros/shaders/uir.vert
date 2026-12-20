@@ -12,7 +12,11 @@ struct draw_command_t
     shape_t     cut_shape;  // 48 bytes
     sprite_t    sprite;     // 48 bytes
     scissor_t   scissor;    // 16 bytes
-}; // 208 bytes
+    float       scale;      // 4 bytes
+    uint        _pad0;      // 4 bytes
+    uint        _pad1;      // 4 bytes
+    uint        _pad2;      // 4 bytes
+}; // 224 bytes
 
 layout(std430, binding = 2) buffer DrawBuffer
 {
@@ -102,5 +106,5 @@ void main()
         v_cut_shape_scaled_rect = vec4(cmd.cut_shape.arg0 / tex_size, cmd.cut_shape.arg1 / tex_size);
     }
 
-    gl_Position = ui_to_clip(pos);
+    gl_Position = ui_to_clip(pos * cmd.scale);
 }

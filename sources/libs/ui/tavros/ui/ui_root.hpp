@@ -2,7 +2,7 @@
 
 #include <tavros/renderer/render_system.hpp>
 #include <tavros/ui/base.hpp>
-#include <tavros/ui/widget.hpp>
+#include <tavros/ui/static/panel.hpp>
 #include <tavros/ui/input/input_router.hpp>
 
 namespace tavros::ui
@@ -21,20 +21,21 @@ namespace tavros::ui
     {
     public:
         ui_root(core::shared_ptr<renderer::render_system> rs);
-
-        ~ui_root() noexcept;
-
-        /// @brief Sets the root widget, the tree is not owned.
-        void set_root(widget* root) noexcept;
+        ~ui_root() noexcept = default;
 
         void set_debug_overlay(bool enabled) noexcept
         {
             m_debug_overlay = enabled;
         }
 
-        void set_dpi(float dpi) noexcept
+        void set_scale(float scale) noexcept
         {
-            m_ctx.set_dpi(dpi);
+            m_scale = scale;
+        }
+
+        widget& root() noexcept
+        {
+            return m_root;
         }
 
         void process_input(input::event_args_queue_view events) noexcept;
@@ -57,16 +58,16 @@ namespace tavros::ui
     private:
         core::shared_ptr<renderer::render_system> m_rs;
 
-        widget* m_root = nullptr;
-        bool    m_is_active = false; // Whether the application is active (receiving input)
-        bool    m_is_mouse_over_window = false;
+        panel m_root;
+        bool  m_is_active = false; // Whether the application is active (receiving input)
+        bool  m_is_mouse_over_window = false;
 
         geometry::aabb2 m_bounds{}; // Rectangle of the last layout()
-        bool            m_has_bounds = false;
 
         widget* m_debug_hovered = nullptr;
         widget* m_debug_overlay_target = nullptr;
         bool    m_debug_overlay = false;
+        float   m_scale = 1.0f;
 
         ui_context m_ctx;
 

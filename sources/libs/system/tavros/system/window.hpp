@@ -114,6 +114,8 @@ namespace tavros::system
          */
         float dpi() const noexcept;
 
+        float scale() const noexcept;
+
         /**
          * @brief Enables or disables the window.
          * @param enable True to enable, false to disable.

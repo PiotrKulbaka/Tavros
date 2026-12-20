@@ -364,6 +364,7 @@ namespace tavros::renderer
         if (!m_r->m_scissor_stack.empty()) {
             m_cur_cmd.scissor = m_r->m_scissor_stack.back();
         }
+        m_cur_cmd.scale = m_r->m_scale;
 
         m_r->m_ui_render_data.add(m_cur_cmd);
     }
@@ -564,6 +565,16 @@ namespace tavros::renderer
         if (!m_scissor_stack.empty()) {
             m_scissor_stack.pop_back();
         }
+    }
+
+    void ui_renderer::set_scale(float scale) noexcept
+    {
+        m_scale = scale;
+    }
+
+    float ui_renderer::scale() const noexcept
+    {
+        return m_scale;
     }
 
     ui_render_data_t ui_renderer::take() noexcept

@@ -387,12 +387,22 @@ namespace tavros::ui
 
                 const auto avail = math::max(content_size - margin.size(), math::vec2(0.0f));
 
-                const auto child_size = math::min(desired, avail);
+                auto child_size = math::min(desired, avail);
+
+                if (child.horizontal_alignment() == h_alignment::stretch) {
+                    child_size.x = avail.x;
+                }
+                if (child.vertical_alignment() == v_alignment::stretch) {
+                    child_size.y = avail.y;
+                }
+
                 const auto delta = avail - child_size;
 
                 math::vec2 offset;
 
                 switch (child.horizontal_alignment()) {
+                case h_alignment::stretch:
+                    [[fallthrough]];
                 case h_alignment::left:
                     offset.x = 0.0f;
                     break;
@@ -405,6 +415,8 @@ namespace tavros::ui
                 }
 
                 switch (child.vertical_alignment()) {
+                case v_alignment::stretch:
+                    [[fallthrough]];
                 case v_alignment::top:
                     offset.y = 0.0f;
                     break;

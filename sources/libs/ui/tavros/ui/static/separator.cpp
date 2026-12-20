@@ -24,6 +24,8 @@ namespace tavros::ui
     {
         set_background_color(k_separator_default_color);
         update_geometry();
+        set_vertical_alignment(v_alignment::stretch);
+        set_horizontal_alignment(h_alignment::stretch);
     }
 
     void separator::set_orientation(separator_orient orient) noexcept
@@ -83,19 +85,13 @@ namespace tavros::ui
         panel::draw(ctx, state);
 
         if (state.has_flag(visual_state::debug_show_info)) {
-            ctx.overlay().header("Separator").ln().label("Spacing:").val(m_spacing).ln().label("Thickness:").val(m_thickness).ln().label("Orientation:").val_enum(to_string(orientation())).ln(2);
+            // clang-format off
+            ctx.overlay().header("Separator").ln()
+                .label("Spacing:").val(m_spacing).ln()
+                .label("Thickness:").val(m_thickness).ln()
+                .label("Orientation:").val_enum(to_string(orientation())).ln(2);
+            // clang-format on
         }
-    }
-
-    math::vec2 separator::measure_content(ui_context&, math::vec2 content_avail) noexcept
-    {
-        const bool  horizontal = m_orient == separator_orient::horizontal;
-        const float avail = horizontal ? content_avail.x : content_avail.y;
-
-        // When the space is not limited the line has no length yet
-        const float length = (std::isfinite(avail) && avail < k_max_ui_size) ? avail : 0.0f;
-
-        return horizontal ? math::vec2(length, 0.0f) : math::vec2(0.0f, length);
     }
 
     void separator::update_geometry() noexcept

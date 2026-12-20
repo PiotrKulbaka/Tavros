@@ -84,11 +84,17 @@ namespace tavros::ui
         auto&       r = m_ctx->ui_renderer();
 
         const auto atlas_pad = atlas.sdf_padding_pixels() / atlas.sdf_scale_pixels();
+        const auto scale = r.scale();
+        const auto pixel_size = 1.0f / r.scale();
 
         auto draw_frame = [&](const geometry::aabb2& bounds) {
-            const auto rounded = round_bounds(bounds);
-            const auto color = bbox.intersects(rounded) ? k_debug_hit_box_color : k_debug_outside_hit_box_color;
-            r.quad(rounded.expanded(1.0f)).fill_color(color).cut_quad(rounded).draw();
+            const auto min_x = std::round(bounds.min.x * scale) / scale;
+            const auto min_y = std::round(bounds.min.y * scale) / scale;
+            const auto max_x = std::round(bounds.max.x * scale) / scale;
+            const auto max_y = std::round(bounds.max.y * scale) / scale;
+            const auto box = geometry::aabb2{min_x, min_y, max_x, max_y};
+            const auto color = bbox.intersects(box) ? k_debug_hit_box_color : k_debug_outside_hit_box_color;
+            r.quad(box.expanded(pixel_size)).fill_color(color).cut_quad(box).draw();
         };
 
         lines.view<const renderer::text_line_c>().each([&](const renderer::text_line_c& line) {

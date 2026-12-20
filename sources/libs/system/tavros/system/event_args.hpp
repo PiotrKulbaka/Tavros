@@ -101,6 +101,7 @@ namespace tavros::system
     {
         uint64 event_time_us = 0; ///< Event timestamp in microseconds (use application::highp_time_us() for current time).
         float  dpi = 0.0f;        ///< New DPI
+        float  scale = 0.0f;      ///< Scale factor
     };
 
 } // namespace tavros::system

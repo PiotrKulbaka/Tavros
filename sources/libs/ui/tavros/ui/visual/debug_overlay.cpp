@@ -111,7 +111,7 @@ namespace tavros::ui
             return;
         }
         const auto* font = m_font ? m_font : m_ctx->default_font();
-        m_text.append_text(str, {font, m_ctx->pt_to_px(size), color});
+        m_text.append_text(str, {font, m_ctx->pt_to_dp(size), color});
     }
 
     debug_overlay& debug_overlay::emit(core::string_view text, const write_style& st)

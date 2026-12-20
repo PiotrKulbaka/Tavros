@@ -26,18 +26,6 @@ namespace tavros::ui
         /// @brief Returns the selection fill color.
         math::color32 selection_color() const noexcept;
 
-        /// @brief Sets the number of visible text rows, zero means the height follows the text.
-        void set_rows(size_t rows);
-
-        /// @brief Returns the number of visible rows, zero means not set.
-        size_t rows() const noexcept;
-
-        /// @brief Sets the number of visible columns (font cells), zero means the width follows the text.
-        void set_columns(size_t columns);
-
-        /// @brief Returns the number of visible columns, zero means not set.
-        size_t columns() const noexcept;
-
         // ---------------- Editing ----------------
 
         /// @brief Inserts a Unicode character, replacing the current selection.
@@ -210,10 +198,6 @@ namespace tavros::ui
         /// @brief Draws the selection under the text, then the label.
         void draw(ui_context& ctx, core::flags<visual_state> state) override;
 
-    protected:
-        /// @brief Measures the text: the wrap width is the width of the content box if word wrapping is enabled.
-        math::vec2 measure_content(ui_context& ctx, math::vec2 content_avail) noexcept override;
-
     private:
         /// @brief Draws one rectangle per selected line, stops after the last visible one.
         void draw_selection(ui_context& ctx);
@@ -229,8 +213,6 @@ namespace tavros::ui
 
     private:
         math::color32 m_selection_color;
-        size_t        m_rows;
-        size_t        m_columns;
         float         m_goal_x; ///< X of the caret
     };
 

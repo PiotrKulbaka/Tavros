@@ -54,10 +54,6 @@ namespace tavros::ui
 
         void draw(ui_context& ctx, core::flags<visual_state> state) override;
 
-    protected:
-        /// @brief The line has no content of its own, but it fills the space that is offered along it.
-        math::vec2 measure_content(ui_context& ctx, math::vec2 content_avail) noexcept override;
-
     private:
         /// @brief Applies the orientation, the thickness and the spacing to the size and the margin.
         void update_geometry() noexcept;

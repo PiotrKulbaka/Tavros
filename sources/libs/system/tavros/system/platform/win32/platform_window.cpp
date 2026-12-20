@@ -336,6 +336,11 @@ namespace tavros::system::win32
         return m_dpi;
     }
 
+    float platform_window::scale() const noexcept
+    {
+        return m_dpi / static_cast<float>(USER_DEFAULT_SCREEN_DPI);
+    }
+
     void platform_window::set_enabled(bool enable)
     {
         EnableWindow(m_hWnd, enable);
@@ -694,12 +699,29 @@ namespace tavros::system::win32
             }
             return 0;
 
-        case WM_DPICHANGED:
-            m_dpi = static_cast<float>(LOWORD(wParam));
+        case WM_DPICHANGED: {
+            m_dpi = static_cast<float>(HIWORD(wParam));
+
+            const RECT* suggested = reinterpret_cast<const RECT*>(lParam);
+            SetWindowPos(
+                hWnd,
+                nullptr,
+                suggested->left,
+                suggested->top,
+                suggested->right - suggested->left,
+                suggested->bottom - suggested->top,
+                SWP_NOZORDER | SWP_NOACTIVATE
+            );
+
             if (auto* c = m_cb_listener) {
-                dpi_event_args e{m_dpi};
+                dpi_event_args e{
+                    .event_time_us = get_event_time_us(),
+                    .dpi = m_dpi,
+                    .scale = scale()
+                };
                 c->on_dpi_changed(e);
             }
+        }
             return 0;
         }
 

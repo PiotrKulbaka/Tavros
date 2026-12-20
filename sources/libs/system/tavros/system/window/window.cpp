@@ -130,6 +130,12 @@ namespace tavros::system
         return m_wnd->dpi();
     }
 
+    float window::scale() const noexcept
+    {
+        CHECK_WINDOW_HANDLE_R(0.0f);
+        return m_wnd->scale();
+    }
+
     void window::set_enabled(bool enable)
     {
         CHECK_WINDOW_HANDLE();

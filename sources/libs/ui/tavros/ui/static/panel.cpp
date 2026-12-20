@@ -61,7 +61,7 @@ namespace tavros::ui
         if (!border().is_zero()) {
             const auto inner_radius = geometry::to_inner_radius(m_border_radius, m_border);
             if (!m_background_color.is_transparent()) {
-                ctx.ui_renderer().rect(bounds(), inner_radius).fill_color(m_background_color).draw();
+                ctx.ui_renderer().rect(bounds(), m_border_radius).fill_color(m_background_color).draw();
             }
             if (!m_border_color.is_transparent()) {
                 ctx.ui_renderer().rect(bounds(), m_border_radius).fill_color(m_border_color).cut_rect(bounds().shrinked(border()), inner_radius).draw();

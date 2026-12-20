@@ -45,7 +45,7 @@ namespace tavros::ui
     {
         m_is_bg_square = square;
         if (m_is_bg_square) {
-            set_border_radius(radius4(m_diameter * 0.2f));
+            set_border_radius(radius4(m_diameter * 0.22f));
         } else {
             set_border_radius(radius4(m_diameter * 0.5f));
         }
