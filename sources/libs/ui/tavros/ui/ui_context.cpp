@@ -1,5 +1,6 @@
 #include <tavros/ui/ui_context.hpp>
 
+#include <tavros/ui/visual/flat_painter.hpp>
 #include <tavros/core/debug/assert.hpp>
 
 namespace tavros::ui
@@ -7,10 +8,10 @@ namespace tavros::ui
 
     ui_context::ui_context(core::shared_ptr<renderer::render_system> rs) noexcept
         : m_rs(std::move(rs))
-        , m_painter(this)
         , m_debug_overlay(this)
     {
         TAV_ASSERT(m_rs);
+        m_painter = core::make_unique<flat_painter>();
     }
 
     renderer::render_system& ui_context::render_system() const noexcept
@@ -48,7 +49,7 @@ namespace tavros::ui
             return;
         }
 
-        auto atlas = m_font_atlas.invalidate_old_and_bake_new_atlas(64.0f, 16.0f);
+        auto atlas = m_font_atlas.invalidate_old_and_bake_new_atlas(48.0f, 12.0f);
 
         renderer::texture_desc::texture_load_params load_params;
         load_params.width = atlas.width();

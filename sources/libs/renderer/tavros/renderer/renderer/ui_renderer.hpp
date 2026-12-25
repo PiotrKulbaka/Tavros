@@ -291,6 +291,7 @@ namespace tavros::renderer
 
         void  set_scale(float scale) noexcept;
         float scale() const noexcept;
+        float pixel_size() const noexcept;
 
         [[nodiscard]] ui_render_data_t take() noexcept;
 
@@ -301,6 +302,7 @@ namespace tavros::renderer
 
         core::vector<core::item_view<scissor_rect_t>> m_scissor_stack;
         float                                         m_scale = 1.0f;
+        float                                         m_pixel_size = 1.0f;
     };
 
 } // namespace tavros::renderer

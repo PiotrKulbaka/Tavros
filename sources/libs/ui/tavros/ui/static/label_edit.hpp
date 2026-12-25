@@ -18,14 +18,6 @@ namespace tavros::ui
         explicit label_edit();
         ~label_edit() noexcept override = default;
 
-        // ---------------- Appearance ----------------
-
-        /// @brief Sets the selection fill color.
-        void set_selection_color(math::color32 color) noexcept;
-
-        /// @brief Returns the selection fill color.
-        math::color32 selection_color() const noexcept;
-
         // ---------------- Editing ----------------
 
         /// @brief Inserts a Unicode character, replacing the current selection.
@@ -196,12 +188,9 @@ namespace tavros::ui
         // ---------------- Drawing ----------------
 
         /// @brief Draws the selection under the text, then the label.
-        void draw(ui_context& ctx, core::flags<visual_state> state) override;
+        void draw(ui_context& ctx, visual_state state) override;
 
     private:
-        /// @brief Draws one rectangle per selected line, stops after the last visible one.
-        void draw_selection(ui_context& ctx);
-
         /// @brief Moves the caret one line up (dir < 0) or down (dir > 0), keeping the goal X.
         void move_caret_vertical(int dir, bool hold_anchor) noexcept;
 
@@ -212,8 +201,7 @@ namespace tavros::ui
         bool finish_edit(bool changed);
 
     private:
-        math::color32 m_selection_color;
-        float         m_goal_x; ///< X of the caret
+        float m_goal_x; ///< X of the caret
     };
 
 } // namespace tavros::ui

@@ -5,13 +5,6 @@
 namespace tavros::ui
 {
 
-    /// Direction of the line of a separator.
-    enum class separator_orient : uint8
-    {
-        horizontal, ///< The line runs left to right, it divides the items above and below it.
-        vertical,   ///< The line runs top to bottom, it divides the items on its left and right.
-    };
-
     /**
      * @brief Static divider line with spaces around it.
      *
@@ -25,14 +18,14 @@ namespace tavros::ui
     class separator : public panel
     {
     public:
-        explicit separator(separator_orient orient = separator_orient::horizontal) noexcept;
+        explicit separator(orientation_axis orient = orientation_axis::horizontal) noexcept;
         ~separator() noexcept override = default;
 
         /// @brief Sets the direction of the line.
-        void set_orientation(separator_orient orient) noexcept;
+        void set_orientation(orientation_axis orient) noexcept;
 
         /// @brief Returns the direction of the line.
-        separator_orient orientation() const noexcept;
+        orientation_axis orientation() const noexcept;
 
         /// @brief Sets the thickness of the line.
         void set_thickness(float thickness) noexcept;
@@ -46,20 +39,14 @@ namespace tavros::ui
         /// @brief Returns the space before and after the line.
         float spacing() const noexcept;
 
-        /// @brief Sets the color of the line.
-        void set_color(math::color32 color) noexcept;
-
-        /// @brief Returns the color of the line.
-        math::color32 color() const noexcept;
-
-        void draw(ui_context& ctx, core::flags<visual_state> state) override;
+        void draw(ui_context& ctx, visual_state state) override;
 
     private:
         /// @brief Applies the orientation, the thickness and the spacing to the size and the margin.
         void update_geometry() noexcept;
 
     private:
-        separator_orient m_orient;
+        orientation_axis m_orient;
         float            m_thickness;
         float            m_spacing;
     };

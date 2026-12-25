@@ -58,21 +58,42 @@ namespace tavros::math
         }
 
         /// @brief Returns true if all components are zero.
-        constexpr bool is_zero() const noexcept
+        [[nodiscard]] constexpr bool is_zero() const noexcept
         {
             return x == 0.0f && y == 0.0f;
         }
 
         /// @brief Returns the length (magnitude) of the vector
-        float length() const noexcept
+        [[nodiscard]] float length() const noexcept
         {
             return sqrt(x * x + y * y);
         }
 
         /// @brief Returns the squared length of the vector
-        constexpr float sq_length() const noexcept
+        [[nodiscard]] constexpr float sq_length() const noexcept
         {
             return x * x + y * y;
+        }
+
+        [[nodiscard]] vec2 snapped(float step) const noexcept
+        {
+            TAV_ASSERT(step > 0.0f);
+
+            const float inv_step = 1.0f / step;
+            return {
+                std::floor(x * inv_step + 0.5f) * step,
+                std::floor(y * inv_step + 0.5f) * step
+            };
+        }
+
+        [[nodiscard]] constexpr float min() const noexcept
+        {
+            return std::min(x, y);
+        }
+
+        [[nodiscard]] constexpr float max() const noexcept
+        {
+            return std::max(x, y);
         }
 
         /// @brief Sets the components of the vector to the specified values

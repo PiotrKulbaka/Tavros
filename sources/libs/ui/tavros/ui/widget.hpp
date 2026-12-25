@@ -28,6 +28,14 @@ namespace tavros::ui
 
         core::string_view name() const noexcept;
 
+        void set_accent(accent_type a) noexcept;
+
+        accent_type accent() const noexcept;
+
+        void set_semantic(semantic_type s) noexcept;
+
+        semantic_type semantic() const noexcept;
+
         // ---------------- Visibility and enabling ----------------
 
         /// @brief Sets the own visibility flag. A hidden widget and its subtree are not drawn and receive no input.
@@ -96,16 +104,16 @@ namespace tavros::ui
         // ---------------- Alignment ----------------
 
         /// @brief Sets the horizontal alignment of the widget inside its parent.
-        void set_horizontal_alignment(h_alignment align) noexcept;
+        void set_horizontal_alignment(alignment align) noexcept;
 
         /// @brief Returns the horizontal alignment of the widget inside its parent.
-        h_alignment horizontal_alignment() const noexcept;
+        alignment horizontal_alignment() const noexcept;
 
         /// @brief Sets the vertical alignment of the widget inside its parent.
-        void set_vertical_alignment(v_alignment align) noexcept;
+        void set_vertical_alignment(alignment align) noexcept;
 
         /// @brief Returns the vertical alignment of the widget inside its parent.
-        v_alignment vertical_alignment() const noexcept;
+        alignment vertical_alignment() const noexcept;
 
         // ---------------- Layout ----------------
 
@@ -175,7 +183,7 @@ namespace tavros::ui
          * @param state Visual state of the widget.
          * @note Standard traversal order: self first, followed by children in z-order.
          */
-        virtual void draw(ui_context& ctx, core::flags<visual_state> state);
+        virtual void draw(ui_context& ctx, visual_state state);
 
         /**
          * @brief Tests whether a point lies within the interactive area of the widget.
@@ -273,10 +281,12 @@ namespace tavros::ui
     protected:
         using layouter_t = core::unique_ptr<basic_layouter>;
         core::short_string m_name;
+        accent_type        m_accent;
+        semantic_type      m_semantic;
         bool               m_is_visible; // Own visibility flag.
         bool               m_is_enabled; // Own enabled flag.
-        h_alignment        m_h_align;    // Alignment inside the parent.
-        v_alignment        m_v_align;    // Alignment inside the parent.
+        alignment          m_h_align;    // Alignment inside the parent.
+        alignment          m_v_align;    // Alignment inside the parent.
         math::vec2         m_size;       // Explicit size, zero on an axis means "by content".
         math::vec2         m_min_size;   // Size limit min.
         math::vec2         m_max_size;   // Size limit max.

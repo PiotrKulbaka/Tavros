@@ -50,16 +50,23 @@ set(TAV_UI_CROSSPLATFORM_SOURCES
     ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/static/mark_indicator.hpp
     ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/static/panel.cpp
     ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/static/panel.hpp
+    ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/static/progress_bar.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/static/progress_bar.hpp
     ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/static/separator.cpp
     ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/static/separator.hpp
 
     ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/utils/text_edit.cpp
     ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/utils/text_edit.hpp
+    ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/utils/to_string.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/utils/to_string.hpp
 
     ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/visual/debug_overlay.cpp
     ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/visual/debug_overlay.hpp
-    ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/visual/layer.hpp
-    ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/visual/ui_painter.cpp
-    ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/visual/ui_painter.hpp
+    ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/visual/flat_painter.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/visual/flat_painter.hpp
+    ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/visual/painter.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/visual/painter.hpp
+    ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/visual/theme.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/visual/theme.hpp
 )
 

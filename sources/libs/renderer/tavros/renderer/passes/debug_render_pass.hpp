@@ -39,6 +39,10 @@ namespace tavros::renderer
         rhi::vertex_buffer_binding m_bind_buffers[4];
         rhi::buffer_binding        m_vertex_buffer_view;
         rhi::texture_handle        m_white_tex;
+        material_ref               m_skybox_mt;
+        material_ref               m_grid_mt[k_depth_mode_count];
+        core::vector<debug_grid_t> m_grids;
+        rhi::texture_handle        m_skybox_tex;
     };
 
 } // namespace tavros::renderer

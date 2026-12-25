@@ -24,6 +24,7 @@
 #include <tavros/ui/static/separator.hpp>
 #include <tavros/ui/static/image_view.hpp>
 #include <tavros/ui/static/panel.hpp>
+#include <tavros/ui/static/progress_bar.hpp>
 #include <tavros/ui/button/button.hpp>
 #include <tavros/ui/button/checkbox.hpp>
 #include <tavros/ui/button/radio_button.hpp>
@@ -1748,16 +1749,246 @@ private:
         return color32(236, 95, 95, 255);      // the rest: bad
     }
 
+    void init_renderer()
+    {
+        m_renderer = tavros::core::make_shared<tavros::renderer::render_system>(m_am, m_ws, native_handle());
+        TAV_FATAL_IF(!m_renderer, "Failed to create render system.");
+
+        m_free_cam.set_orientation(tavros::math::quat::look_rotation(tavros::math::vec3(-1.0f, -1.0f, -0.5f), tavros::math::vec3(0.0f, 0.0f, 1.0f)));
+        m_free_cam.set_orbit_dist(30.0f);
+    }
+
+    void init_resources()
+    {
+        auto* rm = m_renderer->resource_manager();
+
+        m_sky_textures.push_back(rm->load_texture("tex.cloudy_sky"));
+        m_sky_textures.push_back(rm->load_texture("tex.test"));
+
+        m_ui_texture = rm->load_texture("tex.ui_actor_portrets");
+        m_ui_texture2 = rm->load_texture("tex.ui_pda2_noice");
+
+        rm->set_material_load_params({}, 1, rhi::pixel_format::depth32f);
+        m_skybox_pipeline = rm->load_material("mt.skybox");
+        m_world_grid_pipeline = rm->load_material("mt.world_grid");
+        rm->set_material_load_params({}, 1, rhi::pixel_format::none);
+    }
+
+    // ------------------------------------------------------------------------ ui
+
+    void init_ui()
+    {
+        m_ui = tavros::core::make_unique<tavros::ui::ui_root>(m_renderer);
+        m_ui->set_scale(scale());
+
+        // Root only holds the two overlays: the menu on the left, the HUD on the right
+        m_ui->root().add_child(&m_menu_panel);
+        m_ui->root().add_child(&m_hud_panel);
+
+        init_menu();
+        init_hud();
+    }
+
+    // ---------------------------------------------------------------------- menu
+
+    void init_menu()
+    {
+        using namespace tavros::ui;
+
+        m_menu_panel.set_horizontal_alignment(h_alignment::left);
+        m_menu_panel.set_vertical_alignment(v_alignment::top);
+        m_menu_panel.set_margin(12.0f);
+        m_menu_panel.set_padding(18.0f);
+        m_menu_panel.set_layouter(tavros::core::make_unique<linear_layouter>());
+
+        // The order of the groups is the order on the screen
+        init_menu_header();
+        init_menu_options();
+        init_menu_image_modes();
+        init_menu_style_selector();
+        init_menu_image();
+        init_menu_actions();
+        init_menu_text_editor();
+
+        m_menu_panel.add_child(
+            &m_label1, &m_label2, &m_separator,
+            &m_checkbox1, &m_checkbox2, &m_checkbox3, &m_separator2,
+            &m_radio_button1, &m_radio_button2, &m_radio_button3, &m_radio_button4, &m_radio_button5,
+            &m_semantic_accent_group, &m_separator3,
+            &m_image_view,
+            &m_button1, &m_btn_reset_cam, &m_btn_next_sky, &m_btn_copy, &m_btn_paste, &m_btn_clear,
+            &m_text_input1
+        );
+    }
+
+    // Title and the subtitle
+    void init_menu_header()
+    {
+        for (auto* sep : {&m_separator, &m_separator2, &m_separator3}) {
+            sep->set_thickness(1.0f);
+            sep->set_spacing(10.0f);
+        }
+
+        m_label1.set_text("Tavros UI");
+        m_label1.set_font_size(22.0f);
+
+        m_label2.set_text("Every action is written to the log");
+        m_label2.set_font_size(12.0f);
+    }
+
+    // Independent on/off options
+    void init_menu_options()
+    {
+        auto checkbox_toggled = [](tavros::ui::checkbox& cb) {
+            logger.debug("{} is toggled to {}", cb.name(), cb.is_checked());
+        };
+
+        m_checkbox1.set_text("Show metrics panel");
+        m_checkbox1.set_name("cb_metrics");
+        m_checkbox1.set_checked(true);
+        m_checkbox1.set_on_toggled([this](tavros::ui::checkbox& cb) {
+            logger.debug("Metrics panel: {}", cb.is_checked() ? "shown" : "hidden");
+            m_hud_panel.set_visible(cb.is_checked());
+        });
+
+        m_checkbox2.set_text("Checkbox 2");
+        m_checkbox2.set_on_toggled(checkbox_toggled);
+
+        m_checkbox3.set_text("Checkbox 3");
+        m_checkbox3.set_on_toggled(checkbox_toggled);
+    }
+
+    // One of the image display modes
+    void init_menu_image_modes()
+    {
+        m_radio_button1.set_text("Image: scale");
+        m_radio_button2.set_text("Image: fit");
+        m_radio_button3.set_text("Image: fill");
+        m_radio_button4.set_text("Image: rainbow tint");
+        m_radio_button5.set_text("Image: fill (again)");
+
+        // radio buttons: keep your existing radio_button_checked lambda + set_on_checked / set_name
+    }
+
+    // The accent and the semantic of the whole menu. This is the painter demo
+    void init_menu_style_selector()
+    {
+        using namespace tavros::ui;
+
+        auto bind_accent = [this](radio_button& rb, const char* text, accent_type a) {
+            rb.set_text(text);
+            rb.set_on_checked([this, a](const auto&) { m_menu_panel.set_accent(a); });
+            rb.set_vertical_alignment(tavros::ui::v_alignment::stretch);
+        };
+        auto bind_semantic = [this](radio_button& rb, const char* text, semantic_type s) {
+            rb.set_text(text);
+            rb.set_on_checked([this, s](const auto&) { m_menu_panel.set_semantic(s); });
+            rb.set_vertical_alignment(tavros::ui::v_alignment::stretch);
+        };
+
+        bind_accent(m_radio_accent_primary, "primary", accent_type::primary);
+        bind_accent(m_radio_accent_secondary, "secondary", accent_type::secondary);
+        bind_accent(m_radio_accent_ghost, "ghost", accent_type::ghost);
+
+        bind_semantic(m_radio_semantic_neutral, "neutral", semantic_type::neutral);
+        bind_semantic(m_radio_semantic_success, "success", semantic_type::success);
+        bind_semantic(m_radio_semantic_warning, "warning", semantic_type::warning);
+        bind_semantic(m_radio_semantic_danger, "danger", semantic_type::danger);
+
+        // The initial values: the menu and the selection must agree
+        m_radio_accent_secondary.set_checked(true);
+        m_radio_semantic_neutral.set_checked(true);
+        m_menu_panel.set_accent(accent_type::secondary);
+        m_menu_panel.set_semantic(semantic_type::neutral);
+
+        m_accent_panel.add_child(&m_radio_accent_primary, &m_radio_accent_secondary, &m_radio_accent_ghost);
+        m_accent_panel.set_layouter(tavros::core::make_unique<linear_layouter>(orientation_axis::vertical));
+        m_accent_panel.set_vertical_alignment(tavros::ui::v_alignment::stretch);
+
+        m_semantic_panel.add_child(&m_radio_semantic_neutral, &m_radio_semantic_success, &m_radio_semantic_warning, &m_radio_semantic_danger);
+        m_semantic_panel.set_layouter(tavros::core::make_unique<linear_layouter>(orientation_axis::vertical));
+        m_semantic_panel.set_vertical_alignment(tavros::ui::v_alignment::stretch);
+
+        m_semantic_accent_group.add_child(&m_accent_panel, &m_semantic_panel);
+        m_semantic_accent_group.set_layouter(tavros::core::make_unique<linear_layouter>(orientation_axis::horizontal));
+
+        // The selector itself keeps a fixed look, otherwise it changes together with what it controls
+        m_semantic_accent_group.set_accent(accent_type::secondary);
+        m_semantic_accent_group.set_semantic(semantic_type::neutral);
+    }
+
+    void init_menu_image()
+    {
+        // The image is set by the "Change image" button, the default is configured elsewhere
+    }
+
+    // Buttons: each one is an action with a log line
+    void init_menu_actions()
+    {
+        m_button1.label().set_text("Change image");
+        m_button1.set_on_click([this](tavros::ui::button& b) {
+            logger.debug("Button '{}' is clicked.", b.name());
+            m_image_view.set_image(m_ui_texture2->gpu_texture(), {381, 955}, {124, 56});
+            m_image_view.set_size({200, 0});
+        });
+
+        m_btn_reset_cam.label().set_text("Reset camera");
+        m_btn_reset_cam.set_on_click([this](tavros::ui::button&) {
+            logger.info("Camera reset");
+            m_cam_animator.stop();
+            m_free_cam.set_pivot(tavros::math::vec3(0.0f));
+            m_free_cam.set_orbit_dist(30.0f);
+            m_free_cam.set_orientation(tavros::math::quat::look_rotation(tavros::math::vec3(-1.0f, -1.0f, -0.5f), tavros::math::vec3(0.0f, 0.0f, 1.0f)));
+        });
+
+        m_btn_next_sky.label().set_text("Next skybox");
+        m_btn_next_sky.set_on_click([this](tavros::ui::button&) {
+            m_sky_index = (m_sky_index + 1) % static_cast<int32>(m_sky_textures.size());
+            logger.info("Skybox index: {}", m_sky_index);
+        });
+    }
+
+    // The text field and everything that works with it
+    void init_menu_text_editor()
+    {
+        m_text_input1.set_columns(60);
+        m_text_input1.set_rows(8);
+        m_text_input1.set_text(tavros::renderer::dbg::generate_lorem_ipsum(100));
+
+        m_btn_copy.label().set_text("Copy text to clipboard");
+        m_btn_copy.set_on_click([this](tavros::ui::button&) {
+            auto&      cb = tavros::system::application::instance().get_clipboard();
+            const bool ok = cb.set_text(m_text_input1.text());
+            logger.info("Copy to clipboard: {}", ok ? "ok" : "failed");
+        });
+
+        m_btn_paste.label().set_text("Paste from clipboard");
+        m_btn_paste.set_on_click([this](tavros::ui::button&) {
+            auto&                cb = tavros::system::application::instance().get_clipboard();
+            tavros::core::string text;
+            if (cb.get_text(text)) {
+                m_text_input1.set_text(text);
+                logger.info("Pasted {} bytes from clipboard", text.size());
+            } else {
+                logger.warning("Clipboard has no text");
+            }
+        });
+
+        m_btn_clear.label().set_text("Clear text");
+        m_btn_clear.set_on_click([this](tavros::ui::button&) {
+            logger.info("Text cleared");
+            m_text_input1.set_text("");
+        });
+    }
+
+    // ----------------------------------------------------------------------- hud
+
     void init_hud()
     {
         using namespace tavros::ui;
         using tavros::math::color32;
 
-        const auto text_color = color32(214, 219, 230, 255);
-        const auto dim_color = color32(140, 148, 165, 255);
-        const auto line_color = color32(255, 255, 255, 40);
-
-        // Axis colors, the same hues as the world grid but brighter to be readable on the dark panel
+        // Axis colors are the data, not the style, so they stay here
         const auto x_color = color32(240, 98, 120, 255);
         const auto y_color = color32(140, 200, 70, 255);
         const auto z_color = color32(90, 170, 240, 255);
@@ -1766,75 +1997,58 @@ private:
         m_hud_panel.set_vertical_alignment(v_alignment::top);
         m_hud_panel.set_margin(12.0f);
         m_hud_panel.set_padding(14.0f);
-        m_hud_panel.set_background_color(color32(14, 16, 22, 170)); // translucent
-        m_hud_panel.set_border_color(color32(255, 255, 255, 36));
-        m_hud_panel.set_border(1.0f);
-        m_hud_panel.set_border_radius(8.0f);
         m_hud_panel.set_layouter(tavros::core::make_unique<linear_layouter>());
 
-        // Invisible horizontal container: no background, no border, no padding
-        // NOTE: adjust the layouter line to your linear_layouter API for horizontal direction
-        auto setup_row = [](panel& row) {
-            row.set_background_color(color32(0, 0, 0, 0));
-            row.set_border(0.0f);
-            row.set_padding(0.0f);
-            row.set_layouter(tavros::core::make_unique<linear_layouter>(content_orient::horizontal));
-        };
-        setup_row(m_hud_row_fps);
-        setup_row(m_hud_row_info);
-
-        // Only the width is fixed (0 = by content), so the row does not jitter when the numbers change
-        auto setup = [](label& l, int width, float font_size, color32 color) {
-            // l.set_size({width, 0.0f});
+        // Only the width is fixed (columns), so the row does not jitter when the numbers change
+        auto setup = [](label& l, float font_size) {
             l.set_columns(12);
             l.set_font_size(font_size);
-            l.set_font_color(color);
             l.set_margin({20.0f, 2.0f});
         };
 
+        auto setup_row = [](widget& row) {
+            row.set_padding(0.0f);
+            row.set_layouter(tavros::core::make_unique<linear_layouter>(orientation_axis::horizontal));
+        };
+
+        for (auto* sep : {&m_hud_sep1, &m_hud_sep2}) {
+            sep->set_thickness(1.0f);
+            sep->set_spacing(6.0f);
+        }
+
         // Title
-        setup(m_hud_title, 0.0f, 11.0f, dim_color);
+        setup(m_hud_title, 11.0f);
         m_hud_title.set_size({0.0f, 0.0f}); // the title may take its natural size
         m_hud_title.set_text("PERFORMANCE");
 
-        // Row 1: FPS + frame time (colored by FPS in update_hud)
-        setup(m_hud_fps, 90.0f, 13.0f, text_color);
-        setup(m_hud_frame_time, 150.0f, 13.0f, text_color);
+        // Row 1: FPS + frame time (updated in update_hud)
+        setup(m_hud_fps, 13.0f);
+        setup(m_hud_frame_time, 13.0f);
+        m_hud_frame_time.set_columns(0);
         m_hud_fps.set_text("FPS: --");
         m_hud_frame_time.set_text("Frame time: --");
 
         // Row 2: frame number, mouse, camera X Y Z
-        setup(m_hud_frame_no, 100.0f, 13.0f, text_color);
-        setup(m_hud_mouse, 130.0f, 13.0f, text_color);
-        setup(m_hud_cam_x, 80.0f, 13.0f, x_color);
-        setup(m_hud_cam_y, 80.0f, 13.0f, y_color);
-        setup(m_hud_cam_z, 80.0f, 13.0f, z_color);
+        setup(m_hud_frame_no, 13.0f);
+        setup(m_hud_mouse, 13.0f);
+        setup(m_hud_cam_x, 13.0f);
+        setup(m_hud_cam_y, 13.0f);
+        setup(m_hud_cam_z, 13.0f);
+        m_hud_cam_x.set_font_color(x_color);
+        m_hud_cam_y.set_font_color(y_color);
+        m_hud_cam_z.set_font_color(z_color);
         m_hud_frame_no.set_text("Frame: --");
         m_hud_mouse.set_text("Mouse: --");
         m_hud_cam_x.set_text("X: --");
         m_hud_cam_y.set_text("Y: --");
         m_hud_cam_z.set_text("Z: --");
 
-        for (auto* sep : {&m_hud_sep1, &m_hud_sep2}) {
-            sep->set_color(line_color);
-            sep->set_thickness(1.0f);
-            sep->set_spacing(6.0f);
-        }
+        setup_row(m_hud_row_fps);
+        setup_row(m_hud_row_info);
+        m_hud_row_fps.add_child(&m_hud_fps, &m_hud_frame_time);
+        m_hud_row_info.add_child(&m_hud_frame_no, &m_hud_mouse, &m_hud_cam_x, &m_hud_cam_y, &m_hud_cam_z);
 
-        m_hud_row_fps.add_child(&m_hud_fps);
-        m_hud_row_fps.add_child(&m_hud_frame_time);
-
-        m_hud_row_info.add_child(&m_hud_frame_no);
-        m_hud_row_info.add_child(&m_hud_mouse);
-        m_hud_row_info.add_child(&m_hud_cam_x);
-        m_hud_row_info.add_child(&m_hud_cam_y);
-        m_hud_row_info.add_child(&m_hud_cam_z);
-
-        m_hud_panel.add_child(&m_hud_title);
-        m_hud_panel.add_child(&m_hud_sep1);
-        m_hud_panel.add_child(&m_hud_row_fps);
-        m_hud_panel.add_child(&m_hud_sep2);
-        m_hud_panel.add_child(&m_hud_row_info);
+        m_hud_panel.add_child(&m_hud_title, &m_hud_sep1, &m_hud_row_fps, &m_hud_sep2, &m_hud_row_info);
     }
 
     void update_hud(float delta_time_sec)
@@ -1886,177 +2100,26 @@ private:
         t.clear();
         t.fprint("Z: {:.2f}", cam_pos.z);
         m_hud_cam_z.set_text(t);
+
+        // Ping-pong: fills up, then drains, one full cycle takes k_period seconds
+        constexpr float k_progress_period_sec = 40.0f;
+
+        m_progress_time = std::fmod(m_progress_time + delta_time_sec, k_progress_period_sec);
+
+        const float phase = m_progress_time / k_progress_period_sec; // 0..1
+        const float tri = 1.0f - std::abs(2.0f * phase - 1.0f);      // 0 -> 1 -> 0
+
+        // m_progress.set_range(0.0f, 1.0f);                            // can be moved to init, it is cheap but not needed every frame
+        // m_progress.set_value(tri);
     }
 
     void init_graphics()
     {
         ZoneScopedNC("InitGraphics", 0x607D8B);
 
-        m_renderer = tavros::core::make_shared<tavros::renderer::render_system>(m_am, m_ws, native_handle());
-        TAV_FATAL_IF(!m_renderer, "Failed to create render system.");
-
-        m_free_cam.set_orientation(tavros::math::quat::look_rotation(tavros::math::vec3(-1.0f, -1.0f, -0.5f), tavros::math::vec3(0.0f, 0.0f, 1.0f)));
-        m_free_cam.set_orbit_dist(30.0f);
-
-        auto* rm = m_renderer->resource_manager();
-
-
-        m_sky_textures.push_back(rm->load_texture("tex.cloudy_sky"));
-        // m_sky_textures.push_back(rm->load_texture("tex.misty_morning"));
-        // m_sky_textures.push_back(rm->load_texture("tex.cloudy_sunset_sky"));
-        // m_sky_textures.push_back(rm->load_texture("tex.dark_sky"));
-        // m_sky_textures.push_back(rm->load_texture("tex.pure_sunset_sky"));
-        // m_sky_textures.push_back(rm->load_texture("tex.pure_sky"));
-        // m_sky_textures.push_back(rm->load_texture("tex.sunset_sky"));
-        // m_sky_textures.push_back(rm->load_texture("tex.rock_sky"));
-        // m_sky_textures.push_back(rm->load_texture("tex.rock_sky_small"));
-        m_sky_textures.push_back(rm->load_texture("tex.test"));
-
-        m_ui_texture = rm->load_texture("tex.ui_actor_portrets");
-        m_ui_texture2 = rm->load_texture("tex.ui_pda2_noice");
-
-        rm->set_material_load_params({}, 1, rhi::pixel_format::depth32f);
-        m_skybox_pipeline = rm->load_material("mt.skybox");
-        m_world_grid_pipeline = rm->load_material("mt.world_grid");
-        rm->set_material_load_params({}, 1, rhi::pixel_format::none);
-
-        m_ui = tavros::core::make_unique<tavros::ui::ui_root>(m_renderer);
-        m_ui->set_scale(scale());
-
-        using tavros::math::color32;
-        using namespace tavros::ui;
-
-        // Root only holds the two overlays: the menu on the left, the HUD on the right
-        m_ui->root().add_child(&m_menu_panel);
-        m_ui->root().add_child(&m_hud_panel);
-
-        init_hud();
-
-        // ---- Menu card ----
-        m_menu_panel.set_horizontal_alignment(h_alignment::left);
-        m_menu_panel.set_vertical_alignment(v_alignment::top);
-        m_menu_panel.set_margin(12.0f);
-        m_menu_panel.set_padding(18.0f);
-        m_menu_panel.set_background_color(color32(14, 16, 22, 150));
-        m_menu_panel.set_border_color(color32(255, 255, 255, 36));
-        m_menu_panel.set_border(1.0f);
-        m_menu_panel.set_border_radius(10.0f);
-        m_menu_panel.set_layouter(tavros::core::make_unique<linear_layouter>());
-
-        const auto line_color = color32(255, 255, 255, 40);
-        for (auto* sep : {&m_separator, &m_separator2, &m_separator3}) {
-            sep->set_color(line_color);
-            sep->set_thickness(1.0f);
-            sep->set_spacing(10.0f);
-        }
-
-        m_label1.set_text("Tavros UI");
-        m_label1.set_font_size(22.0f);
-        m_label1.set_font_color(color32(236, 240, 248, 255));
-
-        m_label2.set_text("Every action is written to the log");
-        m_label2.set_font_size(12.0f);
-        m_label2.set_font_color(color32(140, 148, 165, 255));
-
-        m_menu_panel.add_child(&m_label1);
-        m_menu_panel.add_child(&m_label2);
-        m_menu_panel.add_child(&m_separator);
-
-        m_menu_panel.add_child(&m_checkbox1);
-        m_menu_panel.add_child(&m_checkbox2);
-        m_menu_panel.add_child(&m_checkbox3);
-        m_menu_panel.add_child(&m_separator2);
-
-        m_menu_panel.add_child(&m_radio_button1);
-        m_menu_panel.add_child(&m_radio_button2);
-        m_menu_panel.add_child(&m_radio_button3);
-        m_menu_panel.add_child(&m_radio_button4);
-        m_menu_panel.add_child(&m_radio_button5);
-        m_menu_panel.add_child(&m_separator3);
-
-        m_menu_panel.add_child(&m_image_view);
-        m_menu_panel.add_child(&m_button1);
-        m_menu_panel.add_child(&m_btn_reset_cam);
-        m_menu_panel.add_child(&m_btn_next_sky);
-        m_menu_panel.add_child(&m_btn_copy);
-        m_menu_panel.add_child(&m_btn_paste);
-        m_menu_panel.add_child(&m_btn_clear);
-        m_menu_panel.add_child(&m_text_input1);
-
-        m_checkbox1.set_text("Show metrics panel");
-        m_checkbox2.set_text("Checkbox 2");
-        m_checkbox3.set_text("Checkbox 3");
-        m_radio_button1.set_text("Image: scale");
-        m_radio_button2.set_text("Image: fit");
-        m_radio_button3.set_text("Image: fill");
-        m_radio_button4.set_text("Image: rainbow tint");
-        m_radio_button5.set_text("Image: fill (again)");
-
-        m_text_input1.set_columns(60);
-        m_text_input1.set_rows(8);
-        m_text_input1.set_text(tavros::renderer::dbg::generate_lorem_ipsum(100));
-
-        // ---- Interactions ----
-        auto checkbox_toggled = [](checkbox& cb) {
-            logger.debug("{} is toggled to {}", cb.name(), cb.is_checked());
-        };
-        m_checkbox1.set_name("cb_metrics");
-        m_checkbox1.set_checked(true);
-        m_checkbox1.set_on_toggled([this](checkbox& cb) {
-            logger.debug("Metrics panel: {}", cb.is_checked() ? "shown" : "hidden");
-            m_hud_panel.set_visible(cb.is_checked());
-        });
-        m_checkbox2.set_on_toggled(checkbox_toggled);
-        m_checkbox3.set_on_toggled(checkbox_toggled);
-
-        // radio buttons: keep your existing radio_button_checked lambda + set_on_checked / set_name
-
-        m_button1.label().set_text("Change image");
-        m_button1.set_on_click([this](button& b) {
-            logger.debug("Button '{}' is clicked.", b.name());
-            m_image_view.set_image(m_ui_texture2->gpu_texture(), {381, 955}, {124, 56});
-            m_image_view.set_size({200, 0});
-        });
-
-        m_btn_reset_cam.label().set_text("Reset camera");
-        m_btn_reset_cam.set_on_click([this](button&) {
-            logger.info("Camera reset");
-            m_cam_animator.stop();
-            m_free_cam.set_pivot(tavros::math::vec3(0.0f));
-            m_free_cam.set_orbit_dist(30.0f);
-            m_free_cam.set_orientation(tavros::math::quat::look_rotation(tavros::math::vec3(-1.0f, -1.0f, -0.5f), tavros::math::vec3(0.0f, 0.0f, 1.0f)));
-        });
-
-        m_btn_next_sky.label().set_text("Next skybox");
-        m_btn_next_sky.set_on_click([this](button&) {
-            m_sky_index = (m_sky_index + 1) % static_cast<int32>(m_sky_textures.size());
-            logger.info("Skybox index: {}", m_sky_index);
-        });
-
-        m_btn_copy.label().set_text("Copy text to clipboard");
-        m_btn_copy.set_on_click([this](button&) {
-            auto&      cb = tavros::system::application::instance().get_clipboard();
-            const bool ok = cb.set_text(m_text_input1.text());
-            logger.info("Copy to clipboard: {}", ok ? "ok" : "failed");
-        });
-
-        m_btn_paste.label().set_text("Paste from clipboard");
-        m_btn_paste.set_on_click([this](button&) {
-            auto&                cb = tavros::system::application::instance().get_clipboard();
-            tavros::core::string text;
-            if (cb.get_text(text)) {
-                m_text_input1.set_text(text);
-                logger.info("Pasted {} bytes from clipboard", text.size());
-            } else {
-                logger.warning("Clipboard has no text");
-            }
-        });
-
-        m_btn_clear.label().set_text("Clear text");
-        m_btn_clear.set_on_click([this](button&) {
-            logger.info("Text cleared");
-            m_text_input1.set_text("");
-        });
+        init_renderer();
+        init_resources();
+        init_ui();
     }
 
     // ==================================================================
@@ -2206,6 +2269,9 @@ private:
 
     // -- UI: containers --
     tavros::ui::panel     m_menu_panel;
+    tavros::ui::panel     m_accent_panel;
+    tavros::ui::panel     m_semantic_panel;
+    tavros::ui::widget    m_semantic_accent_group;
     tavros::ui::separator m_separator;
     tavros::ui::separator m_separator2;
     tavros::ui::separator m_separator3;
@@ -2221,6 +2287,13 @@ private:
     tavros::ui::radio_button m_radio_button3;
     tavros::ui::radio_button m_radio_button4;
     tavros::ui::radio_button m_radio_button5;
+    tavros::ui::radio_button m_radio_accent_primary;
+    tavros::ui::radio_button m_radio_accent_secondary;
+    tavros::ui::radio_button m_radio_accent_ghost;
+    tavros::ui::radio_button m_radio_semantic_neutral;
+    tavros::ui::radio_button m_radio_semantic_success;
+    tavros::ui::radio_button m_radio_semantic_warning;
+    tavros::ui::radio_button m_radio_semantic_danger;
     tavros::ui::checkbox     m_checkbox1;
     tavros::ui::checkbox     m_checkbox2;
     tavros::ui::checkbox     m_checkbox3;
@@ -2240,6 +2313,7 @@ private:
     tavros::ui::label     m_hud_mouse;
     tavros::ui::panel     m_hud_row_fps;  // FPS + frame time
     tavros::ui::panel     m_hud_row_info; // frame number + mouse + camera XYZ
+    // tavros::ui::progress_bar m_progress;
 
     tavros::ui::label m_hud_cam_x;
     tavros::ui::label m_hud_cam_y;
@@ -2249,7 +2323,7 @@ private:
     uint32 m_fps_frames = 0;
     uint32 m_fps = 0;
     float  m_frame_ms = 0.0f;
-
+    float  m_progress_time = 0.0f;
 
     tavros::renderer::dbg::rotation_animator m_cam_animator;
 

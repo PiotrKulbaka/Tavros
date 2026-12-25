@@ -41,7 +41,7 @@
 //         void set_on_orbit(orbit_handler handler);
 //
 //         math::vec2 measure(math::vec2 available_border_box_size) noexcept override;
-//         void       draw(ui_context& ctx, core::flags<visual_state> inherited) override;
+//         void       draw(ui_context& ctx, visual_state inherited) override;
 //         bool       hit_test(math::vec2 pos) const noexcept override;
 //         bool       accepts_pointer() const noexcept override
 //         {

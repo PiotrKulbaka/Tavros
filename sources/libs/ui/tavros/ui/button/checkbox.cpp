@@ -6,19 +6,18 @@ namespace tavros::ui
 
     checkbox::checkbox()
     {
-        m_text_style = k_checkbox_default_text_colors;
-
-        m_indicator.set_vertical_alignment(v_alignment::center);
-        m_indicator.set_mark_square(true);
+        m_indicator.set_vertical_alignment(alignment::center);
         m_indicator.set_margin(thickness4(0.0f, 0.0f, k_checkbox_default_mark_gap, 0.0f));
 
-        m_label.set_font_size(k_checkbox_default_font_size);
-        m_label.set_vertical_alignment(v_alignment::center);
 
-        set_layouter(core::make_unique<linear_layouter>(content_orient::horizontal));
+        m_label.set_vertical_alignment(alignment::center);
+        m_label.set_font_size(k_default_font_size);
+        m_label.set_margin(thickness4(0.0f, 0.0f, k_checkbox_default_mark_gap, 0.0f));
+
+        set_layouter(core::make_unique<linear_layouter>(orientation_axis::horizontal));
         set_padding(k_checkbox_default_padding);
-        add_child(&m_indicator);
-        add_child(&m_label);
+        set_surface_role(surface_role::item);
+        add_child(&m_indicator, &m_label);
     }
 
     void checkbox::set_text(core::string_view text)
@@ -73,9 +72,8 @@ namespace tavros::ui
         m_on_toggled = std::move(handler);
     }
 
-    void checkbox::draw(ui_context& ctx, core::flags<visual_state> state)
+    void checkbox::draw(ui_context& ctx, visual_state state)
     {
-        m_label.set_font_color(m_text_style.get(state));
         panel::draw(ctx, state);
     }
 

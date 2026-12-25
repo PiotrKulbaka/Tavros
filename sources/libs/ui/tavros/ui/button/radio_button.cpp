@@ -8,6 +8,7 @@ namespace tavros::ui
     namespace
     {
         /// The only place that recognizes a radio button among the siblings
+        // TODO: remove RTTI
         radio_button* as_radio_button(widget* w) noexcept
         {
             return dynamic_cast<radio_button*>(w);
@@ -17,19 +18,19 @@ namespace tavros::ui
 
     radio_button::radio_button()
     {
-        m_text_style = k_radio_button_default_text_colors;
-
-        m_indicator.set_vertical_alignment(v_alignment::center);
-        m_indicator.set_mark_square(false);
+        m_indicator.set_vertical_alignment(alignment::center);
+        m_indicator.set_round(true);
         m_indicator.set_margin(thickness4(0.0f, 0.0f, k_radio_button_default_mark_gap, 0.0f));
 
-        m_label.set_font_size(k_radio_button_default_font_size);
-        m_label.set_vertical_alignment(v_alignment::center);
+        m_label.set_font_size(k_default_font_size);
+        m_label.set_vertical_alignment(alignment::center);
+        m_label.set_margin(thickness4(0.0f, 0.0f, k_radio_button_default_mark_gap, 0.0f));
 
-        set_layouter(core::make_unique<linear_layouter>(content_orient::horizontal));
+        set_layouter(core::make_unique<linear_layouter>(orientation_axis::horizontal));
         set_padding(k_radio_button_default_padding);
         add_child(&m_indicator);
         add_child(&m_label);
+        set_surface_role(surface_role::item);
     }
 
     void radio_button::set_text(core::string_view text)
@@ -111,9 +112,8 @@ namespace tavros::ui
         m_on_checked = std::move(handler);
     }
 
-    void radio_button::draw(ui_context& ctx, core::flags<visual_state> state)
+    void radio_button::draw(ui_context& ctx, visual_state state)
     {
-        m_label.set_font_color(m_text_style.get(state));
         panel::draw(ctx, state);
     }
 

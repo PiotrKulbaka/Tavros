@@ -145,7 +145,7 @@ namespace tavros::ui
         return aabb2(center - half, center + half);
     }
 
-    void image_view::draw(ui_context& ctx, core::flags<visual_state> state)
+    void image_view::draw(ui_context& ctx, visual_state state)
     {
         const auto content = content_box();
 
@@ -175,7 +175,7 @@ namespace tavros::ui
 
         widget::draw(ctx, state);
 
-        if (state.has_flag(visual_state::debug_show_info)) {
+        if (state.has_flag(visual_state_flags::debug_show_info)) {
             ctx.overlay().header("Image view").ln().label("Kind:").val_enum(m_kind == kind::image ? "image" : (m_kind == kind::sdf ? "sdf" : "none")).ln().label("Rect:").val_pos({m_rect.x, m_rect.y}).text("; ").val_size({m_rect.z, m_rect.w}).ln().label("Scale mode:").val_enum(to_string(m_scale_mode)).ln().label("Aspoect:").val(source_aspect()).ln().label("DST:").val(dst).text("; ").val_size(dst.size()).ln(2);
         }
     }

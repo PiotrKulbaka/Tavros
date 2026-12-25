@@ -37,7 +37,7 @@ namespace tavros::ui
     label::label()
         : m_font_family("Default")
         , m_font_size(12.0f)
-        , m_font_color(math::colors::k_white)
+        , m_font_color(math::colors::k_transparent)
         , m_text_align(text_align::left)
         , m_wrap_words(false)
         , m_edit()
@@ -222,11 +222,11 @@ namespace tavros::ui
         return size;
     }
 
-    void label::draw(ui_context& ctx, core::flags<visual_state> state)
+    void label::draw(ui_context& ctx, visual_state state)
     {
         widget::draw(ctx, state);
 
-        if (state.has_flag(visual_state::debug_show_info)) {
+        if (state.has_flag(visual_state_flags::debug_show_info)) {
             // clang-format off
             ctx.overlay().header("Label").ln()
                 .label("Font:").val_str(m_font_family).text("; ").val(m_font_size).text("pt;").text(" line height: ").val(line_height()).ln()
@@ -248,15 +248,10 @@ namespace tavros::ui
             m_text.set_text_color(m_font_color);
         }
 
-        const auto origin = text_origin();
+        ctx.painter().draw_text(ctx, glyphs(), lines(), text_origin(), content_box(), state);
 
-        const auto bb = bounds();
-        ctx.ui_renderer().push_scissor_rect(bb);
-        ctx.painter().draw_text(glyphs(), lines(), origin, bb);
-        ctx.ui_renderer().pop_scissor_rect();
-
-        if (state.has_flag(visual_state::debug_hovered)) {
-            ctx.painter().draw_debug_text_bounds(glyphs(), lines(), origin, bb, ctx.ui_bounds());
+        if (state.has_flag(visual_state_flags::debug_hovered)) {
+            ctx.painter().draw_debug_text_bounds(ctx, glyphs(), lines(), text_origin(), content_box());
         }
     }
 

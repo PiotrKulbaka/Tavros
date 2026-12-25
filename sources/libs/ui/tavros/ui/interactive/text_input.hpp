@@ -49,10 +49,10 @@ namespace tavros::ui
         size_t length() const noexcept;
 
         /// @brief Visible rows, zero means the height follows the text.
-        void set_rows(size_t rows);
+        void set_rows(int32 rows);
 
         /// @brief Visible columns, zero means the default width.
-        void set_columns(size_t columns);
+        void set_columns(int32 columns);
 
         /// @brief Called after every change of the text.
         void set_on_changed(text_handler handler);
@@ -60,7 +60,7 @@ namespace tavros::ui
         /// @brief Called on Enter when is_char_allowed(U'\n') is false.
         void set_on_submit(text_handler handler);
 
-        void draw(ui_context& ctx, core::flags<visual_state> state) override;
+        void draw(ui_context& ctx, visual_state state) override;
 
         bool supports(widget_capability capability) const noexcept override;
 
@@ -96,10 +96,6 @@ namespace tavros::ui
 
         text_handler m_on_changed;
         text_handler m_on_submit;
-
-        state_colors_t m_background_style;
-        state_colors_t m_border_style;
-        state_colors_t m_text_style;
 
         math::vec2 m_mouse;
         size_t     m_word_begin = 0;

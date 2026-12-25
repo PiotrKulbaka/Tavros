@@ -134,7 +134,7 @@ namespace tavros::renderer
             .depends_on(core::buffer_view<const core::string_view>({"CameraPass", "ForwardAttachmentsPass"}));
 
         m_frame_graph.register_pass<ui_render_pass>("UIRenderPass")
-            .depends_on(core::buffer_view<const core::string_view>({"CameraPass", "ForwardAttachmentsPass"}));
+            .depends_on(core::buffer_view<const core::string_view>({"CameraPass", "ForwardAttachmentsPass", "DebugRenderPass"}));
 
         m_frame_graph.register_pass<present_frame_pass>("PresentFramePass")
             .depends_on(core::buffer_view<const core::string_view>({"DebugRenderPass", "UIRenderPass"}));

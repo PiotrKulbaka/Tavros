@@ -1,34 +1,22 @@
 #include <tavros/ui/static/separator.hpp>
 
+#include <tavros/ui/utils/to_string.hpp>
+
 namespace tavros::ui
 {
 
-    namespace
-    {
-        core::string_view to_string(separator_orient orient) noexcept
-        {
-            switch (orient) {
-            case separator_orient::horizontal:
-                return "horizontal";
-            case separator_orient::vertical:
-                return "vertical";
-            }
-            TAV_UNREACHABLE();
-        }
-    } // namespace
-
-    separator::separator(separator_orient orient) noexcept
+    separator::separator(orientation_axis orient) noexcept
         : m_orient(orient)
         , m_thickness(k_separator_default_thickness)
         , m_spacing(k_separator_default_spacing)
     {
-        set_background_color(k_separator_default_color);
         update_geometry();
-        set_vertical_alignment(v_alignment::stretch);
-        set_horizontal_alignment(h_alignment::stretch);
+        set_vertical_alignment(alignment::stretch);
+        set_horizontal_alignment(alignment::stretch);
+        set_surface_role(surface_role::fill);
     }
 
-    void separator::set_orientation(separator_orient orient) noexcept
+    void separator::set_orientation(orientation_axis orient) noexcept
     {
         if (m_orient == orient) {
             return;
@@ -37,7 +25,7 @@ namespace tavros::ui
         update_geometry();
     }
 
-    separator_orient separator::orientation() const noexcept
+    orientation_axis separator::orientation() const noexcept
     {
         return m_orient;
     }
@@ -70,21 +58,11 @@ namespace tavros::ui
         return m_spacing;
     }
 
-    void separator::set_color(math::color32 color) noexcept
-    {
-        set_background_color(color);
-    }
-
-    math::color32 separator::color() const noexcept
-    {
-        return background_color();
-    }
-
-    void separator::draw(ui_context& ctx, core::flags<visual_state> state)
+    void separator::draw(ui_context& ctx, visual_state state)
     {
         panel::draw(ctx, state);
 
-        if (state.has_flag(visual_state::debug_show_info)) {
+        if (state.has_flag(visual_state_flags::debug_show_info)) {
             // clang-format off
             ctx.overlay().header("Separator").ln()
                 .label("Spacing:").val(m_spacing).ln()
@@ -98,7 +76,7 @@ namespace tavros::ui
     {
         // The size across the line is fixed, along the line it is made by measure_content().
         // The margin is (horizontal, vertical): the space is across the line.
-        if (m_orient == separator_orient::horizontal) {
+        if (m_orient == orientation_axis::horizontal) {
             set_size(math::vec2(0.0f, m_thickness));
             set_margin(thickness4(0.0f, m_spacing));
         } else {

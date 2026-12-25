@@ -57,7 +57,7 @@ namespace tavros::ui
         /// @brief Sets the handler that is called when the radio button becomes checked.
         void set_on_checked(checked_handler handler);
 
-        void draw(ui_context& ctx, core::flags<visual_state> state) override;
+        void draw(ui_context& ctx, visual_state state) override;
 
         bool supports(widget_capability capability) const noexcept override;
 
@@ -73,8 +73,6 @@ namespace tavros::ui
         ui::label          m_label;
 
         checked_handler m_on_checked;
-
-        state_colors_t m_text_style;
     };
 
 } // namespace tavros::ui

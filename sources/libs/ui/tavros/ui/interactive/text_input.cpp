@@ -13,24 +13,18 @@ namespace tavros::ui
 
     text_input::text_input()
     {
-        m_background_style = k_text_input_default_background_colors;
-        m_border_style = k_text_input_default_border_colors;
-        m_text_style = k_text_input_default_text_colors;
-
-        m_line.set_text(""); // label(name) starts with the name as its text
-        m_line.set_selection_color(k_text_input_default_selection_style.color);
-        m_line.set_horizontal_alignment(h_alignment::left);
-        m_line.set_vertical_alignment(v_alignment::top);
-        m_line.set_font_size(k_text_input_default_font_size);
-        m_placeholder.set_font_size(k_text_input_default_font_size);
+        m_line.set_horizontal_alignment(alignment::start);
+        m_line.set_vertical_alignment(alignment::start);
+        m_line.set_font_size(k_default_font_size);
+        m_placeholder.set_font_size(k_default_font_size);
         m_placeholder.set_font_color(k_text_input_default_placeholder_color);
         m_placeholder.set_text("Placeholder");
 
-        set_border_radius(k_text_input_default_border_radius);
-        set_border(k_text_input_default_border_thickness);
         set_padding(k_text_input_default_padding);
         add_child(&m_line);
         add_child(&m_placeholder);
+
+        set_surface_role(surface_role::field);
     }
 
     bool text_input::is_char_allowed(char32) const noexcept
@@ -112,12 +106,12 @@ namespace tavros::ui
         return m_line.length();
     }
 
-    void text_input::set_rows(size_t rows)
+    void text_input::set_rows(int32 rows)
     {
         m_line.set_rows(rows);
     }
 
-    void text_input::set_columns(size_t columns)
+    void text_input::set_columns(int32 columns)
     {
         m_line.set_columns(columns);
     }
@@ -157,13 +151,9 @@ namespace tavros::ui
         m_line.set_caret_pos(backward ? begin : end, true);
     }
 
-    void text_input::draw(ui_context& ctx, core::flags<visual_state> state)
+    void text_input::draw(ui_context& ctx, visual_state state)
     {
-        const bool focused = m_has_focus && !state.has_flag(visual_state::disabled);
-
-        set_background_color(m_background_style.get(state));
-        set_border_color(focused ? k_text_input_default_focused_border_color : m_border_style.get(state));
-        m_line.set_font_color(m_text_style.get(state));
+        //  m_line.set_font_color(m_text_style.get(state));
         m_placeholder.set_visible(m_line.length() == 0);
 
         if (m_is_selecting) {
@@ -178,7 +168,7 @@ namespace tavros::ui
 
         panel::draw(ctx, state);
 
-        if (!focused) {
+        if (!(m_has_focus && !state.has_flag(visual_state_flags::disabled))) {
             return;
         }
 
@@ -191,10 +181,7 @@ namespace tavros::ui
         const auto  box = m_line.caret_box();
         const aabb2 caret({std::round(box.min.x - 0.5f), std::round(box.min.y)}, {std::round(box.max.x + 0.5f), std::round(box.max.y)});
 
-        auto& r = ctx.ui_renderer();
-        r.push_scissor_rect(bounds());
-        r.rect(caret).fill_color(k_text_input_default_caret_color).draw();
-        r.pop_scissor_rect();
+        ctx.painter().draw_caret(ctx, caret, bounds(), state);
     }
 
     bool text_input::supports(widget_capability capability) const noexcept

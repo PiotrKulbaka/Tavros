@@ -45,7 +45,7 @@
 //
 //         math::vec2 measure(math::vec2 available_border_box_size) noexcept override;
 //         void       arrange(geometry::aabb2 border_box_bounds) noexcept override;
-//         void       draw(ui_context& ctx, core::flags<visual_state> inherited) override;
+//         void       draw(ui_context& ctx, visual_state inherited) override;
 //         bool       accepts_pointer() const noexcept override
 //         {
 //             return true;

@@ -11,33 +11,16 @@ namespace tavros::ui
     namespace detail
     {
 
-        /// Offset of an item inside the free space of the cross axis
-        inline float align_offset(h_alignment align, float avail, float size) noexcept
+        inline float align_offset(alignment align, float avail, float size) noexcept
         {
             switch (align) {
-            case h_alignment::stretch:
+            case alignment::stretch:
                 [[fallthrough]];
-            case h_alignment::left:
+            case alignment::start:
                 return 0.0f;
-            case h_alignment::center:
+            case alignment::center:
                 return (avail - size) * 0.5f;
-            case h_alignment::right:
-                return avail - size;
-            }
-            return 0.0f;
-        }
-
-        /// Offset of an item inside the free space of the cross axis
-        inline float align_offset(v_alignment align, float avail, float size) noexcept
-        {
-            switch (align) {
-            case v_alignment::stretch:
-                [[fallthrough]];
-            case v_alignment::top:
-                return 0.0f;
-            case v_alignment::center:
-                return (avail - size) * 0.5f;
-            case v_alignment::bottom:
+            case alignment::end:
                 return avail - size;
             }
             return 0.0f;
@@ -116,7 +99,7 @@ namespace tavros::ui
                 if constexpr (Horizontal) {
                     // main axis = horizontal, cross axis = vertical -> vertical_alignment
                     const float cross_avail = content_box.height();
-                    cross_size = (child.vertical_alignment() == v_alignment::stretch)
+                    cross_size = (child.vertical_alignment() == alignment::stretch)
                                    ? cross_avail
                                    : std::min(desired.y, cross_avail);
                     const float cross_offset = align_offset(child.vertical_alignment(), cross_avail, cross_size);
@@ -131,7 +114,7 @@ namespace tavros::ui
                 } else {
                     // main axis = vertical, cross axis = horizontal -> horizontal_alignment
                     const float cross_avail = content_box.width();
-                    cross_size = (child.horizontal_alignment() == h_alignment::stretch)
+                    cross_size = (child.horizontal_alignment() == alignment::stretch)
                                    ? cross_avail
                                    : std::min(desired.x, cross_avail);
                     const float cross_offset = align_offset(child.horizontal_alignment(), cross_avail, cross_size);

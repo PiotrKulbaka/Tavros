@@ -15,6 +15,16 @@ namespace tavros::renderer
         m_depth_test_mode = mode;
     }
 
+    void debug_renderer::skybox(rhi::texture_handle tex)
+    {
+        m_data.add(debug_skybox_t{.cubemap = tex});
+    }
+
+    void debug_renderer::grid(const math::mat4& transform, const debug_grid_style_t& style)
+    {
+        m_data.add(debug_grid_t{.transform = transform, .style = style, .test = debug_depth_test_mode::depth_test});
+    }
+
     void debug_renderer::point(math::vec3 p, math::color32 cl)
     {
         point(p, {}, cl);

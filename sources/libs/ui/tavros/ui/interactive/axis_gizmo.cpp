@@ -92,7 +92,7 @@
 //         return resolve_desired_size(math::vec2(m_default_size, m_default_size));
 //     }
 //
-//     void axis_gizmo_view::draw(ui_context& ctx, core::flags<visual_state> inherited)
+//     void axis_gizmo_view::draw(ui_context& ctx, visual_state inherited)
 //     {
 //         if (m_style_revision != ctx.style_revision()) {
 //             // m_text.set_font(ctx.load_font(ctx.style().font_family));

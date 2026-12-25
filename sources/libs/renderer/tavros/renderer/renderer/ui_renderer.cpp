@@ -570,11 +570,17 @@ namespace tavros::renderer
     void ui_renderer::set_scale(float scale) noexcept
     {
         m_scale = scale;
+        m_pixel_size = 1.0f / scale;
     }
 
     float ui_renderer::scale() const noexcept
     {
         return m_scale;
+    }
+
+    float ui_renderer::pixel_size() const noexcept
+    {
+        return m_pixel_size;
     }
 
     ui_render_data_t ui_renderer::take() noexcept

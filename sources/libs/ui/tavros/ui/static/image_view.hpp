@@ -47,7 +47,7 @@ namespace tavros::ui
         void          set_tint(math::color32 color) noexcept;
         math::color32 tint() const noexcept;
 
-        void draw(ui_context& ctx, core::flags<visual_state> state) override;
+        void draw(ui_context& ctx, visual_state state) override;
 
     protected:
         math::vec2 measure_content(ui_context& ctx, math::vec2 content_avail) noexcept override;

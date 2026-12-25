@@ -34,7 +34,7 @@ namespace tavros::ui
         /// @brief Sets the handler that is called when the button is clicked.
         void set_on_click(click_handler handler);
 
-        void draw(ui_context& ctx, core::flags<visual_state> state) override;
+        void draw(ui_context& ctx, visual_state state) override;
 
         bool supports(widget_capability capability) const noexcept override;
 
@@ -45,10 +45,6 @@ namespace tavros::ui
         ui::label m_label; // owned by the hierarchy, lives as long as the button
 
         click_handler m_on_click;
-
-        state_colors_t m_background_style;
-        state_colors_t m_border_style;
-        state_colors_t m_text_style;
     };
 
 } // namespace tavros::ui

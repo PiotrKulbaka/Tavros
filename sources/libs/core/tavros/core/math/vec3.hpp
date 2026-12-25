@@ -81,6 +81,28 @@ namespace tavros::math
             return x * x + y * y + z * z;
         }
 
+        [[nodiscard]] vec3 snapped(float step) const noexcept
+        {
+            TAV_ASSERT(step > 0.0f);
+
+            const float inv_step = 1.0f / step;
+            return {
+                std::floor(x * inv_step + 0.5f) * step,
+                std::floor(y * inv_step + 0.5f) * step,
+                std::floor(z * inv_step + 0.5f) * step
+            };
+        }
+
+        [[nodiscard]] constexpr float min() const noexcept
+        {
+            return std::min(std::min(x, y), z);
+        }
+
+        [[nodiscard]] constexpr float max() const noexcept
+        {
+            return std::max(std::max(x, y), z);
+        }
+
         /// @brief Sets the components of the vector to the specified values
         constexpr void set(float x, float y, float z) noexcept;
 

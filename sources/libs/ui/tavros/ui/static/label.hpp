@@ -79,7 +79,7 @@ namespace tavros::ui
         bool word_wrap() const noexcept;
 
         /// @brief Draw label
-        void draw(ui_context& ctx, core::flags<visual_state> state) override;
+        void draw(ui_context& ctx, visual_state state) override;
 
     protected:
         /// @brief Measures the text: the wrap width is the width of the content box if word wrapping is enabled.

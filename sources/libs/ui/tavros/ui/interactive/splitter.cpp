@@ -107,7 +107,7 @@
 //         }
 //     }
 //
-//     void splitter_view::draw(ui_context& ctx, core::flags<visual_state> inherited)
+//     void splitter_view::draw(ui_context& ctx, visual_state inherited)
 //     {
 //         if (m_style_revision != ctx.style_revision()) {
 //             m_scale = ctx.pt_to_px(1.0f);

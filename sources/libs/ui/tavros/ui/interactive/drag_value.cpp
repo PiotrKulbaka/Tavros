@@ -92,7 +92,7 @@
 //         return resolve_desired_size(math::vec2(m_default_width, m_line_height));
 //     }
 //
-//     void drag_value_view::draw(ui_context& ctx, core::flags<visual_state> inherited)
+//     void drag_value_view::draw(ui_context& ctx, visual_state inherited)
 //     {
 //         if (!is_enabled()) {
 //             m_editing = false;

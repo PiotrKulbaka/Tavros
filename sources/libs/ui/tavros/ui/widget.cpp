@@ -1,6 +1,6 @@
 #include <tavros/ui/widget.hpp>
 
-#include <tavros/core/debug/unreachable.hpp>
+#include <tavros/ui/utils/to_string.hpp>
 
 #include <utility>
 
@@ -9,7 +9,7 @@ namespace tavros::ui
 
     namespace
     {
-        void draw_debug_info(const widget& w, debug_overlay& overlay, core::flags<visual_state> state)
+        void draw_debug_info(const widget& w, debug_overlay& overlay, visual_state state)
         {
             auto child_count = [](const widget* w) -> int32 {
                 int32 i = 0;
@@ -45,7 +45,9 @@ namespace tavros::ui
                     .text("Visible:").val(w.is_visible())
                     .text("; Enabled:").val(w.is_enabled())
                     .text("; Shown:").val(w.is_shown())
-                    .text("; Active:").val(w.is_active()).ln();
+                    .text("; Active:").val(w.is_active()).ln()
+                .label("Accent:").val_enum(to_string(w.accent())).ln()
+                .label("Semantic:").val_enum(to_string(w.semantic())).ln();
 
             overlay.label("Visual state:");
 
@@ -61,12 +63,25 @@ namespace tavros::ui
                 }
             };
 
-            write_flag(visual_state::hovered, "hovered");
-            write_flag(visual_state::pressed, "pressed");
-            write_flag(visual_state::focused, "focused");
-            write_flag(visual_state::disabled, "disabled");
-            write_flag(visual_state::active, "active");
-            write_flag(visual_state::selected, "selected");
+            write_flag(visual_state_flags::focused, "focused");
+            write_flag(visual_state_flags::selected, "selected");
+            write_flag(visual_state_flags::hovered, "hovered");
+            write_flag(visual_state_flags::pressed, "pressed");
+            write_flag(visual_state_flags::disabled, "disabled");
+            write_flag(visual_state_flags::primary, "primary");
+            write_flag(visual_state_flags::secondary, "secondary");
+            write_flag(visual_state_flags::ghost, "ghost");
+            write_flag(visual_state_flags::neutral, "neutral");
+            write_flag(visual_state_flags::success, "success");
+            write_flag(visual_state_flags::warning, "warning");
+            write_flag(visual_state_flags::danger, "danger");
+            write_flag(visual_state_flags::control, "control");
+            write_flag(visual_state_flags::container, "container");
+            write_flag(visual_state_flags::field, "field");
+            write_flag(visual_state_flags::fill, "fill");
+            write_flag(visual_state_flags::overlay, "overlay");
+            write_flag(visual_state_flags::item, "item");
+            write_flag(visual_state_flags::round, "round");
 
             if (!has_flags) {
                 overlay.text("none");
@@ -75,8 +90,8 @@ namespace tavros::ui
             overlay.ln(2);
 
             overlay.header("Layout").ln()
-                .label("Horizontal align:").val(static_cast<int32>(w.horizontal_alignment())).ln()
-                .label("Vertical align:").val(static_cast<int32>(w.vertical_alignment())).ln()
+                .label("H-align:").val(to_string(w.horizontal_alignment())).ln()
+                .label("V-align:").val(to_string(w.vertical_alignment())).ln()
                 .label("Layouter:").val(w.layouter() ? typeid(*w.layouter()).name() : "nullptr").ln(2);
 
             overlay.header("Geometry").ln()
@@ -92,10 +107,12 @@ namespace tavros::ui
     } // namespace
 
     widget::widget() noexcept
-        : m_is_visible(true)
+        : m_accent(accent_type::inherit)
+        , m_semantic(semantic_type::inherit)
+        , m_is_visible(true)
         , m_is_enabled(true)
-        , m_h_align(h_alignment::left)
-        , m_v_align(v_alignment::top)
+        , m_h_align(alignment::start)
+        , m_v_align(alignment::start)
         , m_size(0.0f, 0.0f)
         , m_min_size(0.0f, 0.0f)
         , m_max_size(k_max_ui_size, k_max_ui_size)
@@ -118,6 +135,26 @@ namespace tavros::ui
     core::string_view widget::name() const noexcept
     {
         return m_name;
+    }
+
+    void widget::set_accent(accent_type a) noexcept
+    {
+        m_accent = a;
+    }
+
+    accent_type widget::accent() const noexcept
+    {
+        return m_accent;
+    }
+
+    void widget::set_semantic(semantic_type s) noexcept
+    {
+        m_semantic = s;
+    }
+
+    semantic_type widget::semantic() const noexcept
+    {
+        return m_semantic;
     }
 
     void widget::set_visible(bool v) noexcept
@@ -171,8 +208,6 @@ namespace tavros::ui
         return true;
     }
 
-    // ---------------------------------------------------------------- Size constraints
-
     void widget::set_size(math::vec2 size) noexcept
     {
         if (m_size.almost_equal(size)) {
@@ -215,8 +250,6 @@ namespace tavros::ui
         return m_max_size;
     }
 
-    // ---------------------------------------------------------------- Spacing
-
     void widget::set_margin(const thickness4& margin) noexcept
     {
         m_margin = margin;
@@ -239,8 +272,6 @@ namespace tavros::ui
         return m_padding;
     }
 
-    // ---------------------------------------------------------------- Boxes
-
     aabb2 widget::margin_box() const noexcept
     {
         return m_bounds.expanded(m_margin);
@@ -256,9 +287,7 @@ namespace tavros::ui
         return m_bounds.shrinked(m_padding);
     }
 
-    // ---------------------------------------------------------------- Alignment
-
-    void widget::set_horizontal_alignment(h_alignment align) noexcept
+    void widget::set_horizontal_alignment(alignment align) noexcept
     {
         if (m_h_align == align) {
             return;
@@ -267,12 +296,12 @@ namespace tavros::ui
         invalidate_layout();
     }
 
-    h_alignment widget::horizontal_alignment() const noexcept
+    alignment widget::horizontal_alignment() const noexcept
     {
         return m_h_align;
     }
 
-    void widget::set_vertical_alignment(v_alignment align) noexcept
+    void widget::set_vertical_alignment(alignment align) noexcept
     {
         if (m_v_align == align) {
             return;
@@ -281,12 +310,10 @@ namespace tavros::ui
         invalidate_layout();
     }
 
-    v_alignment widget::vertical_alignment() const noexcept
+    alignment widget::vertical_alignment() const noexcept
     {
         return m_v_align;
     }
-
-    // ---------------------------------------------------------------- Layout
 
     void widget::set_layouter(core::unique_ptr<basic_layouter> layouter) noexcept
     {
@@ -389,10 +416,10 @@ namespace tavros::ui
 
                 auto child_size = math::min(desired, avail);
 
-                if (child.horizontal_alignment() == h_alignment::stretch) {
+                if (child.horizontal_alignment() == alignment::stretch) {
                     child_size.x = avail.x;
                 }
-                if (child.vertical_alignment() == v_alignment::stretch) {
+                if (child.vertical_alignment() == alignment::stretch) {
                     child_size.y = avail.y;
                 }
 
@@ -401,29 +428,29 @@ namespace tavros::ui
                 math::vec2 offset;
 
                 switch (child.horizontal_alignment()) {
-                case h_alignment::stretch:
+                case alignment::stretch:
                     [[fallthrough]];
-                case h_alignment::left:
+                case alignment::start:
                     offset.x = 0.0f;
                     break;
-                case h_alignment::center:
+                case alignment::center:
                     offset.x = delta.x * 0.5f;
                     break;
-                case h_alignment::right:
+                case alignment::end:
                     offset.x = delta.x;
                     break;
                 }
 
                 switch (child.vertical_alignment()) {
-                case v_alignment::stretch:
+                case alignment::stretch:
                     [[fallthrough]];
-                case v_alignment::top:
+                case alignment::start:
                     offset.y = 0.0f;
                     break;
-                case v_alignment::center:
+                case alignment::center:
                     offset.y = delta.y * 0.5f;
                     break;
-                case v_alignment::bottom:
+                case alignment::end:
                     offset.y = delta.y;
                     break;
                 }
@@ -437,19 +464,17 @@ namespace tavros::ui
         m_arrange_valid = true;
     }
 
-    // ---------------------------------------------------------------- Drawing and hit testing
-
-    void widget::draw(ui_context& ctx, core::flags<visual_state> state)
+    void widget::draw(ui_context& ctx, visual_state state)
     {
-        auto& r = ctx.ui_renderer();
-
-        if (state.has_flag(visual_state::debug_draw)) {
-            auto cb = content_box().rounded();
-            auto bb = bounds().rounded();
-            auto mb = margin_box().rounded();
+        if (state.has_flag(visual_state_flags::debug_draw)) {
+            auto&      r = ctx.ui_renderer();
+            const auto px_size = ctx.ui_renderer().pixel_size();
+            const auto cb = content_box().snapped(px_size);
+            const auto bb = bounds().snapped(px_size);
+            const auto mb = margin_box().snapped(px_size);
 
             // The boxes are shown for the widget that ui_root found under the cursor
-            if (state.has_flag(visual_state::debug_hovered)) {
+            if (state.has_flag(visual_state_flags::debug_hovered)) {
                 if (!cb.is_empty()) {
                     r.quad(cb).fill_color(k_debug_content_box_color).draw();
                 }
@@ -464,12 +489,10 @@ namespace tavros::ui
             }
 
             // The outline of the hit box is drawn for every widget
-            auto ob = bb.expanded(static_cast<float>(k_debug_hit_box_line_thickness * 0.5));
-            auto ib = bb.shrinked(static_cast<float>(k_debug_hit_box_line_thickness * 0.5));
-            r.quad(ob.rounded()).cut_quad(ib.rounded()).fill_color(k_debug_hit_box_color).draw();
+            ctx.painter().draw_debug_rect(ctx, bb, 2.0f, k_debug_hit_box_color);
         }
 
-        if (state.has_flag(visual_state::debug_show_info)) {
+        if (state.has_flag(visual_state_flags::debug_show_info)) {
             draw_debug_info(*this, ctx.overlay(), state);
         }
     }
@@ -483,8 +506,6 @@ namespace tavros::ui
     {
         return false;
     }
-
-    // ---------------------------------------------------------------- Mouse events
 
     bool widget::on_mouse_down(const mouse_down_event_args&)
     {
@@ -528,8 +549,6 @@ namespace tavros::ui
     {
     }
 
-    // ---------------------------------------------------------------- Focus and keyboard events
-
     void widget::on_focus_gained()
     {
     }
@@ -553,14 +572,10 @@ namespace tavros::ui
         return false;
     }
 
-    // ---------------------------------------------------------------- Commands
-
     bool widget::on_command(const command_event_args&)
     {
         return false;
     }
-
-    // ---------------------------------------------------------------- Protected helpers
 
     math::vec2 widget::measure_content(ui_context& ctx, math::vec2 content_avail) noexcept
     {

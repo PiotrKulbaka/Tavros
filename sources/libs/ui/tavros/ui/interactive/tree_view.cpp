@@ -93,7 +93,7 @@
 //         return resolve_desired_size(m_default_size);
 //     }
 //
-//     void tree_view::draw(ui_context& ctx, core::flags<visual_state> inherited)
+//     void tree_view::draw(ui_context& ctx, visual_state inherited)
 //     {
 //         m_since_click += ctx.delta_time();
 //         if (m_style_revision != ctx.style_revision()) {

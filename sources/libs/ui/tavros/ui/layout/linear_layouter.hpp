@@ -15,26 +15,26 @@ namespace tavros::ui
     class linear_layouter final : public basic_layouter
     {
     public:
-        explicit linear_layouter(content_orient orient = content_orient::vertical) noexcept
+        explicit linear_layouter(orientation_axis orient = orientation_axis::vertical) noexcept
             : m_orient(orient)
         {
         }
 
         /// @brief Sets the axis: horizontal is a row from left to right, vertical is a column from top to bottom.
-        void set_orientation(content_orient orient) noexcept
+        void set_orientation(orientation_axis orient) noexcept
         {
             m_orient = orient;
         }
 
         /// @brief Returns the axis of the layout.
-        content_orient orientation() const noexcept
+        orientation_axis orientation() const noexcept
         {
             return m_orient;
         }
 
         math::vec2 measure(widget& parent, ui_context& ctx, math::vec2 available_size) noexcept override
         {
-            if (m_orient == content_orient::horizontal) {
+            if (m_orient == orientation_axis::horizontal) {
                 return measure_horizontal(parent.children(), ctx, available_size);
             }
             return measure_vertical(parent.children(), ctx, available_size);
@@ -42,14 +42,14 @@ namespace tavros::ui
 
         math::vec2 arrange(widget& parent, aabb2 content_bounds) noexcept override
         {
-            if (m_orient == content_orient::horizontal) {
+            if (m_orient == orientation_axis::horizontal) {
                 return arrange_horizontal(parent.children(), content_bounds);
             }
             return arrange_vertical(parent.children(), content_bounds);
         }
 
     private:
-        content_orient m_orient;
+        orientation_axis m_orient;
     };
 
 } // namespace tavros::ui

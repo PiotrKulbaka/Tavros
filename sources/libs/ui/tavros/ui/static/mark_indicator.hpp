@@ -14,14 +14,6 @@ namespace tavros::ui
         dot,   ///< Dot: a selected radio button.
     };
 
-    /// Colors of a mark indicator by the state of the widget.
-    struct mark_style_t
-    {
-        state_colors_t background; ///< Fill of the disc.
-        state_colors_t border;     ///< Ring around the disc.
-        state_colors_t mark;       ///< Tick, dash or dot.
-    };
-
     /**
      * @brief Round indicator of a checkbox, a partially checked checkbox or a radio button.
      *
@@ -36,10 +28,7 @@ namespace tavros::ui
         explicit mark_indicator();
         ~mark_indicator() noexcept override = default;
 
-        void set_mark_square(bool square) noexcept;
-
-        /// @brief Sets the fixed size of the disc: the size is a square and the border radius is half of it.
-        void set_diameter(float diameter) noexcept;
+        void set_round(bool round) noexcept;
 
         /// @brief Sets the mark inside the disc.
         void set_mark(mark_kind kind) noexcept;
@@ -47,20 +36,11 @@ namespace tavros::ui
         /// @brief Returns the mark inside the disc.
         mark_kind mark() const noexcept;
 
-        /// @brief Sets the colors that are used while there is no mark.
-        void set_unchecked_style(const mark_style_t& style) noexcept;
-
-        /// @brief Sets the colors that are used while there is a mark.
-        void set_checked_style(const mark_style_t& style) noexcept;
-
-        void draw(ui_context& ctx, core::flags<visual_state> state) override;
+        void draw(ui_context& ctx, visual_state state) override;
 
     private:
-        mark_kind    m_mark;
-        mark_style_t m_unchecked_style;
-        mark_style_t m_checked_style;
-        bool         m_is_bg_square;
-        float        m_diameter;
+        mark_kind m_mark;
+        bool      m_is_round;
     };
 
 } // namespace tavros::ui

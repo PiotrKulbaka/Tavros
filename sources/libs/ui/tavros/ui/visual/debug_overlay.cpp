@@ -326,7 +326,7 @@ namespace tavros::ui
             .draw();
 
         // Text
-        m_ctx->painter().draw_text(m_text.glyphs(), m_text.lines(), origin, bounds);
+        m_ctx->painter().draw_text(*m_ctx, m_text.glyphs(), m_text.lines(), origin, bounds, visual_state());
 
         m_text.clear();
     }

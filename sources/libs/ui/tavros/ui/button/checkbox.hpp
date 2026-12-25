@@ -46,7 +46,7 @@ namespace tavros::ui
         /// @brief Sets the handler that is called when the state of the checkbox changed.
         void set_on_toggled(toggle_handler handler);
 
-        void draw(ui_context& ctx, core::flags<visual_state> state) override;
+        void draw(ui_context& ctx, visual_state state) override;
 
         bool supports(widget_capability capability) const noexcept override;
 
@@ -58,8 +58,6 @@ namespace tavros::ui
         ui::label      m_label;
 
         toggle_handler m_on_toggled;
-
-        state_colors_t m_text_style;
     };
 
 } // namespace tavros::ui

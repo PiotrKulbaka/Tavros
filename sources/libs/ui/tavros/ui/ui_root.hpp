@@ -23,20 +23,19 @@ namespace tavros::ui
         ui_root(core::shared_ptr<renderer::render_system> rs);
         ~ui_root() noexcept = default;
 
-        void set_debug_overlay(bool enabled) noexcept
+        void set_scale(float scale) noexcept;
+
+        void set_accent(accent_type a) noexcept
         {
-            m_debug_overlay = enabled;
+            m_accent = a;
         }
 
-        void set_scale(float scale) noexcept
+        void set_semantic(semantic_type s) noexcept
         {
-            m_scale = scale;
+            m_semantic = s;
         }
 
-        widget& root() noexcept
-        {
-            return m_root;
-        }
+        widget& root() noexcept;
 
         void process_input(input::event_args_queue_view events) noexcept;
 
@@ -50,17 +49,19 @@ namespace tavros::ui
         void draw(float dt);
 
     private:
-        /// @brief Runs measure(), then arrange() from the root for the stored rectangle.
-        void update_layout() noexcept;
+        void draw_r(widget* node, visual_state state);
 
-        void draw_r(widget* node, core::flags<visual_state> state);
+        visual_state get_initial_state() const noexcept;
 
     private:
         core::shared_ptr<renderer::render_system> m_rs;
 
-        panel m_root;
-        bool  m_is_active = false; // Whether the application is active (receiving input)
-        bool  m_is_mouse_over_window = false;
+        widget m_root;
+        bool   m_is_active = false; // Whether the application is active (receiving input)
+        bool   m_is_mouse_over_window = false;
+
+        accent_type   m_accent = accent_type::secondary;
+        semantic_type m_semantic = semantic_type::neutral;
 
         geometry::aabb2 m_bounds{}; // Rectangle of the last layout()
 

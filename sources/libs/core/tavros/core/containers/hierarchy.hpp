@@ -225,9 +225,11 @@ namespace tavros::core
          * @brief Inserts a node (or range of nodes) as the last child.
          * @param insert Node to insert as the last child. (alias to insert_last_child)
          */
-        void add_child(node_ptr insert) noexcept
+        template<typename... Args>
+        void add_child(node_ptr first, Args... rest) noexcept
         {
-            insert_last_child(insert);
+            insert_last_child(first);
+            (insert_last_child(rest), ...);
         }
 
         /**

@@ -81,20 +81,9 @@ namespace tavros::ui
     } // namespace
 
     label_edit::label_edit()
-        : m_selection_color(k_label_edit_default_selection_color)
-        , m_goal_x(-1.0f)
+        : m_goal_x(-1.0f)
     {
         set_word_wrap(false);
-    }
-
-    void label_edit::set_selection_color(math::color32 color) noexcept
-    {
-        m_selection_color = color;
-    }
-
-    math::color32 label_edit::selection_color() const noexcept
-    {
-        return m_selection_color;
     }
 
     bool label_edit::insert_char(char32 c)
@@ -341,15 +330,16 @@ namespace tavros::ui
         );
     }
 
-    void label_edit::draw(ui_context& ctx, core::flags<visual_state> state)
+    void label_edit::draw(ui_context& ctx, visual_state state)
     {
         if (has_selection()) {
-            draw_selection(ctx);
+            const auto count = selection_end_pos() - selection_begin_pos();
+            ctx.painter().draw_selection(ctx, glyphs(), lines(), selection_begin_pos(), count, text_origin(), content_box(), state);
         }
 
         label::draw(ctx, state);
 
-        if (state.has_flag(visual_state::debug_show_info)) {
+        if (state.has_flag(visual_state_flags::debug_show_info)) {
             // clang-format off
             const auto total_selected = selection_end_pos() - selection_begin_pos();
             const auto line_index = line_index_of_glyph(caret_pos());
@@ -374,63 +364,6 @@ namespace tavros::ui
                     .text("X goal: ").val(m_goal_x).ln(2);
             // clang-format on
         }
-    }
-
-    void label_edit::draw_selection(ui_context& ctx)
-    {
-        const auto&  lines = this->lines();
-        const size_t glyph_count = glyphs().size();
-
-        // The selection is [begin, end) in glyph indices, one glyph per code point.
-        const size_t sel_begin = std::min<size_t>(selection_begin_pos(), glyph_count);
-        const size_t sel_end = std::min<size_t>(selection_end_pos(), glyph_count);
-        if (sel_begin >= sel_end || lines.size() == 0) {
-            return;
-        }
-
-        const auto line_view = lines.view<const renderer::text_line_c>();
-        const auto g = glyphs().view<const renderer::glyph_c, const renderer::position2d_c>();
-
-        const size_t first_line = static_cast<size_t>(line_index_of_glyph(sel_begin));
-        const size_t last_line = static_cast<size_t>(line_index_of_glyph(sel_end - 1));
-
-        const auto origin = text_origin();
-        const auto bb = bounds();
-
-        auto& r = ctx.ui_renderer();
-        r.push_scissor_rect(bb);
-
-        for (size_t li = first_line; li <= last_line; ++li) {
-            const auto& line = line_view.component_at<const renderer::text_line_c>(li);
-
-            // The part of the selection that belongs to this line
-            const size_t line_end = line.first_glyph_index + line.glyph_count;
-            const size_t from = std::max(sel_begin, line.first_glyph_index);
-            const size_t to = std::min(sel_end, line_end); // exclusive
-            if (from >= to) {
-                continue;
-            }
-
-            const float top = origin.y + line.top();
-            const float bottom = origin.y + line.bottom();
-            if (top >= bb.max.y) {
-                break; // the lines go top to bottom, nothing visible is left
-            }
-            if (bottom <= bb.min.y) {
-                continue;
-            }
-
-            const float x_left = g.component_at<const renderer::position2d_c>(from).value.x;
-            const float x_right = to < line_end
-                                    ? g.component_at<const renderer::position2d_c>(to).value.x
-                                    : right_edge(g, to - 1); // the selection reaches the end of the line
-
-            r.quad(geometry::aabb2(origin.x + x_left, top, origin.x + x_right, bottom))
-                .fill_color(m_selection_color)
-                .draw();
-        }
-
-        r.pop_scissor_rect();
     }
 
     void label_edit::move_caret_vertical(int dir, bool hold_anchor) noexcept

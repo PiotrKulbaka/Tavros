@@ -5,19 +5,14 @@ namespace tavros::ui
 
     button::button()
     {
-        m_background_style = k_button_default_background_colors;
-        m_border_style = k_button_default_border_colors;
-        m_text_style = k_button_default_text_colors;
-
         m_label.set_text_alignment(text_align::center);
-        m_label.set_horizontal_alignment(h_alignment::center);
-        m_label.set_vertical_alignment(v_alignment::center);
-        m_label.set_font_size(k_button_default_font_size);
-        set_border_radius(k_button_default_border_radius);
-        set_border(k_button_default_border_thickness);
+        m_label.set_horizontal_alignment(alignment::center);
+        m_label.set_vertical_alignment(alignment::center);
+        m_label.set_font_size(k_default_font_size);
         set_padding(k_button_default_padding);
         set_margin(k_button_default_margin);
         add_child(&m_label);
+        set_surface_role(surface_role::control);
     }
 
     void button::set_text(core::string_view text)
@@ -45,11 +40,8 @@ namespace tavros::ui
         m_on_click = std::move(handler);
     }
 
-    void button::draw(ui_context& ctx, core::flags<visual_state> state)
+    void button::draw(ui_context& ctx, visual_state state)
     {
-        set_background_color(m_background_style.get(state));
-        set_border_color(m_border_style.get(state));
-        m_label.set_font_color(m_text_style.get(state));
         panel::draw(ctx, state);
     }
 

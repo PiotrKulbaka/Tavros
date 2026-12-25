@@ -3,7 +3,7 @@
 #include <tavros/assets/font/font_atlas.hpp>
 #include <tavros/renderer/render_system.hpp>
 #include <tavros/ui/base.hpp>
-#include <tavros/ui/visual/ui_painter.hpp>
+#include <tavros/ui/visual/painter.hpp>
 
 #include <tavros/ui/visual/debug_overlay.hpp>
 
@@ -51,9 +51,9 @@ namespace tavros::ui
 
         void update_font_atlas();
 
-        ui_painter& painter() noexcept
+        const painter& painter() const noexcept
         {
-            return m_painter;
+            return *m_painter.get();
         }
 
         void set_ui_bounds(aabb2 bounds) noexcept
@@ -85,12 +85,11 @@ namespace tavros::ui
         core::shared_ptr<renderer::render_system> m_rs;
 
         renderer::ui_renderer m_ui_renderer;
-        float                 m_dpi = 48.0f;
-        float                 m_scale = 1.0f;
         float                 m_delta_time = 0.0f;
         assets::font_atlas    m_font_atlas;
         renderer::texture_ref m_fonts_texture;
-        ui_painter            m_painter;
+
+        core::unique_ptr<ui::painter> m_painter;
 
         math::vec2    m_mouse_pos = {0.0f, 0.0f};
         aabb2         m_ui_bounds = {0.0f, 0.0f, 0.0f, 0.0f};
