@@ -34,7 +34,7 @@ namespace tavros::ui
         /// @brief Sets the handler that is called when the button is clicked.
         void set_on_click(click_handler handler);
 
-        void draw(ui_context& ctx, visual_state state) override;
+        void on_draw(draw_context& ctx, visual_state state) const override;
 
         bool supports(widget_capability capability) const noexcept override;
 

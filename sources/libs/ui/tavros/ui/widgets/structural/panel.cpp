@@ -22,12 +22,12 @@ namespace tavros::ui
         return m_role;
     }
 
-    void panel::draw(ui_context& ctx, visual_state state)
+    void panel::on_draw(draw_context& ctx, visual_state state) const
     {
         auto surface_state = state | surface_role_to_visual_state_flag(m_role);
         ctx.painter().draw_surface(ctx, bounds(), surface_state);
 
-        widget::draw(ctx, state);
+        widget::on_draw(ctx, state);
 
         if (state.has_flag(visual_state_flags::debug_show_info)) {
             // clang-format off

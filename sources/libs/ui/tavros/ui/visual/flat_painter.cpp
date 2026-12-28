@@ -27,7 +27,7 @@ namespace tavros::ui
     {
     }
 
-    void flat_painter::draw_surface(ui_context& ctx, geometry::aabb2 box, visual_state state) const
+    void flat_painter::draw_surface(draw_context& ctx, geometry::aabb2 box, visual_state state) const
     {
         const auto& st = m_theme->style(state);
 
@@ -38,7 +38,7 @@ namespace tavros::ui
             return;
         }
 
-        auto& r = ctx.ui_renderer();
+        auto& r = ctx.renderer();
 
         // The round flag overrides the radius of the style, so the inner radius is not the baked one
         const bool round = state.has_flag(visual_state_flags::round);
@@ -80,11 +80,11 @@ namespace tavros::ui
         }
     }
 
-    void flat_painter::draw_text(ui_context& ctx, const text_archetype& text, const text_lines_archetype& lines, math::vec2 origin, geometry::aabb2 clip, visual_state state) const
+    void flat_painter::draw_text(draw_context& ctx, const text_archetype& text, const text_lines_archetype& lines, math::vec2 origin, geometry::aabb2 clip, visual_state state) const
     {
         const auto& st = m_theme->style(state);
 
-        auto&       r = ctx.ui_renderer();
+        auto&       r = ctx.renderer();
         const auto  pixel_size = r.pixel_size();
         const auto& atlas = ctx.font_atlas();
         const auto  atlas_pad = atlas.sdf_padding_pixels() / atlas.sdf_scale_pixels();
@@ -127,9 +127,7 @@ namespace tavros::ui
                             return;
                         }
 
-                        const auto index = g.font->find_glyph(g.codepoint);
-                        const auto rect = atlas.entries(g.font)[index];
-                        const auto entry = math::vec4(rect.left, rect.top, rect.width, rect.height);
+                        const auto entry = ctx.atlas_entry(g.font, g.codepoint);
 
                         fn(glyph_box, entry, pad, s);
                     }
@@ -161,7 +159,7 @@ namespace tavros::ui
         }
     }
 
-    void flat_painter::draw_icon(ui_context& ctx, icon_kind icon, geometry::aabb2 box, visual_state state) const
+    void flat_painter::draw_icon(draw_context& ctx, icon_kind icon, geometry::aabb2 box, visual_state state) const
     {
         if (icon == icon_kind::none) {
             return;
@@ -184,7 +182,7 @@ namespace tavros::ui
             return math::vec2(origin.x + side * u, origin.y + side * v);
         };
 
-        auto&      r = ctx.ui_renderer();
+        auto&      r = ctx.renderer();
         const auto line = [&](math::vec2 a, math::vec2 b) {
             r.line(a, b, thickness).fill_color(color).draw();
         };
@@ -248,7 +246,7 @@ namespace tavros::ui
         }
     }
 
-    void flat_painter::draw_selection(ui_context& ctx, const text_archetype& text, const text_lines_archetype& lines, size_t first_glyph, size_t glyph_count, math::vec2 origin, geometry::aabb2 clip, visual_state state) const
+    void flat_painter::draw_selection(draw_context& ctx, const text_archetype& text, const text_lines_archetype& lines, size_t first_glyph, size_t glyph_count, math::vec2 origin, geometry::aabb2 clip, visual_state state) const
     {
         // The selection is [first_glyph, first_glyph + glyph_count) in glyph indices
         const size_t total = text.size();
@@ -263,7 +261,7 @@ namespace tavros::ui
         const auto line_view = lines.view<const renderer::text_line_c>();
         const auto g = text.view<const renderer::glyph_c, const renderer::position2d_c>();
 
-        auto&      r = ctx.ui_renderer();
+        auto&      r = ctx.renderer();
         auto       scope = r.push_scissor_rect(clip);
         const auto pixel_size = r.pixel_size();
 
@@ -304,13 +302,13 @@ namespace tavros::ui
         }
     }
 
-    void flat_painter::draw_caret(ui_context& ctx, geometry::aabb2 caret, geometry::aabb2 clip, visual_state state) const
+    void flat_painter::draw_caret(draw_context& ctx, geometry::aabb2 caret, geometry::aabb2 clip, visual_state state) const
     {
         if (!clip.intersects(caret)) {
             return;
         }
 
-        auto& r = ctx.ui_renderer();
+        auto& r = ctx.renderer();
         auto  scope = r.push_scissor_rect(clip);
         r.rect(caret.snapped(r.pixel_size())).fill_color(m_theme->style(state).caret).draw();
     }

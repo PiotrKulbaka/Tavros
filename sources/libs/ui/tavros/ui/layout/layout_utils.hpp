@@ -50,7 +50,7 @@ namespace tavros::ui
         }
 
         template<bool Horizontal, class Items>
-        math::vec2 measure_stack(Items&& items, ui_context& ctx, math::vec2 content_avail) noexcept
+        math::vec2 measure_stack(Items&& items, math::vec2 content_avail) noexcept
         {
             math::vec2 total{};
 
@@ -62,7 +62,7 @@ namespace tavros::ui
 
                 // The margin is a part of the size the item asks for, it is not offered to the item
                 const auto margin = child.margin().size();
-                const auto desired = child.measure(ctx, non_negative(content_avail - margin)) + margin;
+                const auto desired = child.measure(non_negative(content_avail - margin)) + margin;
 
                 if constexpr (Horizontal) {
                     total.x += desired.x;
@@ -148,16 +148,16 @@ namespace tavros::ui
      * @note Invisible items are skipped. The gaps between the items are made by their margins.
      */
     template<class Items>
-    math::vec2 measure_horizontal(Items&& items, ui_context& ctx, math::vec2 content_avail) noexcept
+    math::vec2 measure_horizontal(Items&& items, math::vec2 content_avail) noexcept
     {
-        return detail::measure_stack<true>(std::forward<Items>(items), ctx, content_avail);
+        return detail::measure_stack<true>(std::forward<Items>(items), content_avail);
     }
 
     /// @brief First pass: measures items placed in a column, one after another from top to bottom. See measure_horizontal().
     template<class Items>
-    math::vec2 measure_vertical(Items&& items, ui_context& ctx, math::vec2 content_avail) noexcept
+    math::vec2 measure_vertical(Items&& items, math::vec2 content_avail) noexcept
     {
-        return detail::measure_stack<false>(std::forward<Items>(items), ctx, content_avail);
+        return detail::measure_stack<false>(std::forward<Items>(items), content_avail);
     }
 
     /**

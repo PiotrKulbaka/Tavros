@@ -94,7 +94,8 @@ namespace tavros::ui
         /// @brief Called on Enter when is_char_allowed(U'\n') is false.
         void set_on_submit(text_handler handler);
 
-        void draw(ui_context& ctx, visual_state state) override;
+        void on_update(update_context& ctx) override;
+        void on_draw(draw_context& ctx, visual_state state) const override;
 
         bool supports(widget_capability capability) const noexcept override;
 

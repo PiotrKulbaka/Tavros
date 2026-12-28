@@ -110,11 +110,6 @@ namespace tavros::ui
         m_on_checked = std::move(handler);
     }
 
-    void radio_button::draw(ui_context& ctx, visual_state state)
-    {
-        panel::draw(ctx, state);
-    }
-
     bool radio_button::supports(widget_capability capability) const noexcept
     {
         return capability == widget_capability::pointer;

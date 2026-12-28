@@ -184,8 +184,10 @@ namespace tavros::ui
 
         // ---------------- Drawing ----------------
 
+        void on_update(update_context& ctx) override;
+
         /// @brief Draws the selection under the text, then the label.
-        void draw(ui_context& ctx, visual_state state) override;
+        void on_draw(draw_context& ctx, visual_state state) const override;
 
     private:
         /// @brief Moves the caret one line up (dir < 0) or down (dir > 0), keeping the goal X.

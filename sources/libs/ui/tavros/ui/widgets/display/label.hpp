@@ -79,12 +79,14 @@ namespace tavros::ui
         /// @brief Returns true if word wrapping is enabled.
         bool word_wrap() const noexcept;
 
+        void on_update(update_context& ctx) override;
+
         /// @brief Draw label
-        void draw(ui_context& ctx, visual_state state) override;
+        void on_draw(draw_context& ctx, visual_state state) const override;
 
     protected:
         /// @brief Measures the text: the wrap width is the width of the content box if word wrapping is enabled.
-        math::vec2 measure_content(ui_context& ctx, math::vec2 content_avail) noexcept override;
+        math::vec2 measure_content(math::vec2 content_avail) override;
 
         /// @brief Arranges content size
         void arrange_content(math::vec2 final_size) override;
@@ -111,13 +113,6 @@ namespace tavros::ui
     private:
         using text_style = renderer::rich_text::text_style;
 
-        /**
-         * @brief Applies the changed font settings and rebuilds the glyphs if needed.
-         * @return true if the glyphs were rebuilt in a way that changes the size of the text.
-         */
-        bool update_text(ui_context& ctx);
-
-    private:
         // User settings
         core::short_string m_font_family;
         float              m_font_size;

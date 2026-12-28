@@ -39,7 +39,7 @@ namespace tavros::ui
         /// @brief Returns the space before and after the line.
         float spacing() const noexcept;
 
-        void draw(ui_context& ctx, visual_state state) override;
+        void on_draw(draw_context& ctx, visual_state state) const override;
 
     private:
         /// @brief Applies the orientation, the thickness and the spacing to the size and the margin.

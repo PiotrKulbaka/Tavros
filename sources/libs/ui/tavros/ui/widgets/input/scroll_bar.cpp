@@ -106,13 +106,13 @@ namespace tavros::ui
         return thumb;
     }
 
-    void scroll_bar::draw(ui_context& ctx, visual_state state)
+    void scroll_bar::on_draw(draw_context& ctx, visual_state state) const
     {
         if (bounds().is_empty()) {
             return;
         }
 
-        panel::draw(ctx, state | visual_state_flags::no_border);
+        panel::on_draw(ctx, state | visual_state_flags::no_border);
 
         const auto thumb = thumb_bounds();
         if (!thumb.is_empty()) {

@@ -53,8 +53,6 @@ namespace tavros::ui
         /// @brief Sets the handler that is called when the radio button becomes checked.
         void set_on_checked(checked_handler handler);
 
-        void draw(ui_context& ctx, visual_state state) override;
-
         bool supports(widget_capability capability) const noexcept override;
 
         bool on_mouse_down(const mouse_down_event_args& args) override;

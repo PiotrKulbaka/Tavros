@@ -51,7 +51,7 @@ namespace tavros::ui
         /// @brief Returns the part that is filled, from 0 to 1.
         float fraction() const noexcept;
 
-        void draw(ui_context& ctx, visual_state state) override;
+        void on_draw(draw_context& ctx, visual_state state) const override;
 
     private:
         void update_geometry() noexcept;

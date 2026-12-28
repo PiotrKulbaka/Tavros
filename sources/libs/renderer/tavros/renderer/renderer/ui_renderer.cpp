@@ -558,10 +558,16 @@ namespace tavros::renderer
             sc = m_ui_render_data[m_scissor_stack.back()].intersection(sc);
         }
 
+        m_has_draw_area = sc.area() > 0.0f;
         auto v = m_ui_render_data.add(sc);
         m_scissor_stack.push_back(v);
 
         return scoped_scissor{this};
+    }
+
+    bool ui_renderer::has_draw_area() const noexcept
+    {
+        return m_has_draw_area;
     }
 
     void ui_renderer::pop_scissor_rect() noexcept
@@ -569,6 +575,11 @@ namespace tavros::renderer
         TAV_ASSERT(!m_scissor_stack.empty());
         if (!m_scissor_stack.empty()) {
             m_scissor_stack.pop_back();
+            if (!m_scissor_stack.empty()) {
+                m_has_draw_area = m_ui_render_data[m_scissor_stack.back()].area() > 0.0f;
+            }
+        } else {
+            m_has_draw_area = true;
         }
     }
 

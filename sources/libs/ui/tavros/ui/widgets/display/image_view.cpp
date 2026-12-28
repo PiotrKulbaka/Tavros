@@ -85,7 +85,7 @@ namespace tavros::ui
         return m_tint;
     }
 
-    math::vec2 image_view::measure_content(ui_context&, math::vec2 content_avail) noexcept
+    math::vec2 image_view::measure_content(math::vec2 content_avail)
     {
         if (m_kind == kind::none) {
             return {0.0f, 0.0f};
@@ -145,7 +145,7 @@ namespace tavros::ui
         return aabb2(center - half, center + half);
     }
 
-    void image_view::draw(ui_context& ctx, visual_state state)
+    void image_view::on_draw(draw_context& ctx, visual_state state) const
     {
         const auto content = content_box();
 
@@ -156,26 +156,14 @@ namespace tavros::ui
         const auto dst = resolve_destination(content);
 
         if (drawable) {
-            // Only `fill` can go outside of the content box.
-            const bool clip = m_scale_mode == image_scale_mode::fill;
-            if (clip) {
-                auto scope = ctx.ui_renderer().push_scissor_rect(content);
-
-                if (m_kind == kind::sdf) {
-                    ctx.ui_renderer().sdf(dst, m_tex, m_rect, m_sdf_pad_size).fill_color(m_tint).draw();
-                } else {
-                    ctx.ui_renderer().quad(dst).sprite(dst, m_tex, m_rect).fill_color(m_tint).draw();
-                }
+            if (m_kind == kind::sdf) {
+                ctx.renderer().sdf(dst, m_tex, m_rect, m_sdf_pad_size).fill_color(m_tint).draw();
             } else {
-                if (m_kind == kind::sdf) {
-                    ctx.ui_renderer().sdf(dst, m_tex, m_rect, m_sdf_pad_size).fill_color(m_tint).draw();
-                } else {
-                    ctx.ui_renderer().quad(dst).sprite(dst, m_tex, m_rect).fill_color(m_tint).draw();
-                }
+                ctx.renderer().quad(dst).sprite(dst, m_tex, m_rect).fill_color(m_tint).draw();
             }
         }
 
-        widget::draw(ctx, state);
+        widget::on_draw(ctx, state);
 
         if (state.has_flag(visual_state_flags::debug_show_info)) {
             ctx.overlay().header("Image view").ln().label("Kind:").val_enum(m_kind == kind::image ? "image" : (m_kind == kind::sdf ? "sdf" : "none")).ln().label("Rect:").val_pos({m_rect.x, m_rect.y}).text("; ").val_size({m_rect.z, m_rect.w}).ln().label("Scale mode:").val_enum(to_string(m_scale_mode)).ln().label("Aspoect:").val(source_aspect()).ln().label("DST:").val(dst).text("; ").val_size(dst.size()).ln(2);

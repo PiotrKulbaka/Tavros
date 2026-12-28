@@ -338,20 +338,23 @@ namespace tavros::ui
         m_request_scroll_to_caret = true;
     }
 
-    void label_edit::draw(ui_context& ctx, visual_state state)
+    void label_edit::on_update(update_context& ctx)
     {
-        // TODO: move to the update method
+        label::on_update(ctx);
         if (m_request_scroll_to_caret) {
             scroll_to_pos(caret_pos());
             m_request_scroll_to_caret = false;
         }
+    }
 
+    void label_edit::on_draw(draw_context& ctx, visual_state state) const
+    {
         if (has_selection()) {
             const auto count = selection_end_pos() - selection_begin_pos();
             ctx.painter().draw_selection(ctx, glyphs(), lines(), selection_begin_pos(), count, text_origin(), content_box(), state);
         }
 
-        label::draw(ctx, state);
+        label::on_draw(ctx, state);
 
         if (state.has_flag(visual_state_flags::debug_show_info)) {
             // clang-format off

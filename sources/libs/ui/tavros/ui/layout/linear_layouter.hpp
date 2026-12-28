@@ -32,12 +32,12 @@ namespace tavros::ui
             return m_orient;
         }
 
-        math::vec2 measure(widget& parent, ui_context& ctx, math::vec2 available_size) noexcept override
+        math::vec2 measure(widget& parent, math::vec2 available_size) noexcept override
         {
             if (m_orient == orientation_axis::horizontal) {
-                return measure_horizontal(parent.children(), ctx, available_size);
+                return measure_horizontal(parent.children(), available_size);
             }
-            return measure_vertical(parent.children(), ctx, available_size);
+            return measure_vertical(parent.children(), available_size);
         }
 
         math::vec2 arrange(widget& parent, aabb2 content_bounds) noexcept override

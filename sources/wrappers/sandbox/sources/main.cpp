@@ -1529,7 +1529,7 @@ public:
         {
             ZoneScopedNC("InputProcessEvents", 0x9C27B0);
             m_input_manager.begin_frame(tavros::system::application::instance().highp_time_us());
-            m_ui->process_input(events);
+            m_ui->process_input(events, scale());
             handle_window_resize();
 
             float delta_time_sec = static_cast<float>(time_us.count()) / 1'000'000.0f;
@@ -1611,9 +1611,7 @@ public:
 
         update_hud(delta_time_sec);
 
-        m_ui->set_scale(scale());
-        m_ui->layout({0.0f, 0.0f, static_cast<float>(m_input_manager.window_size().width), static_cast<float>(m_input_manager.window_size().height)});
-        m_ui->draw(delta_time_sec);
+        m_ui->process_frame({0.0f, 0.0f, static_cast<float>(m_input_manager.window_size().width), static_cast<float>(m_input_manager.window_size().height)}, delta_time_sec);
 
         m_renderer->end_frame();
 
@@ -1786,7 +1784,6 @@ private:
     void init_ui()
     {
         m_ui = tavros::core::make_unique<tavros::ui::ui_root>(m_renderer);
-        m_ui->set_scale(scale());
         m_ui->set_unprocessed_event_listener([&](const tavros::input::event_args& e) {
             m_input_manager.process_event(e);
         });
@@ -2066,6 +2063,7 @@ private:
         m_text_input1.set_rows(8);
         m_text_input1.set_text(tavros::renderer::dbg::generate_lorem_ipsum(100));
         m_text_input1.set_font_family("HomeVideo.ttf");
+        m_text_input1.set_word_wrap(true);
 
         m_btn_copy.label().set_text("Copy text to clipboard");
         m_btn_copy.set_on_click([this](tavros::ui::button&) {

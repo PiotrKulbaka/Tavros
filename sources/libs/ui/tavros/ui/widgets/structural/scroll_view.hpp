@@ -49,7 +49,8 @@ namespace tavros::ui
         /// @brief Scrolls to the offset, clamped to the content. Returns false if nothing changed.
         bool scroll_to(math::vec2 offset) noexcept;
 
-        void draw(ui_context& ctx, visual_state state) override;
+        void on_update(update_context& ctx) override;
+        void on_draw(draw_context& ctx, visual_state state) const override;
         bool supports(widget_capability capability) const noexcept override;
         bool on_mouse_wheel(const mouse_wheel_event_args& e) override;
 

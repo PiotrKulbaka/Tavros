@@ -209,7 +209,7 @@ namespace tavros::ui
         m_line.set_caret_pos(backward ? begin : end, true);
     }
 
-    void text_input::draw(ui_context& ctx, visual_state state)
+    void text_input::on_update(update_context& ctx)
     {
         m_placeholder.set_visible(m_line.length() == 0);
 
@@ -222,13 +222,17 @@ namespace tavros::ui
             m_line.scroll_to_pos(m_line.caret_pos());
         }
 
-        panel::draw(ctx, state);
+        m_blink = std::fmod(m_blink + ctx.delta_time(), k_blink_period);
+    }
+
+    void text_input::on_draw(draw_context& ctx, visual_state state) const
+    {
+        panel::on_draw(ctx, state);
 
         if (!(m_has_focus && !state.has_flag(visual_state_flags::disabled))) {
             return;
         }
 
-        m_blink = std::fmod(m_blink + ctx.delta_time(), k_blink_period);
         if (m_blink >= k_blink_period * 0.6f) {
             return;
         }

@@ -81,9 +81,9 @@ namespace tavros::ui
         return std::clamp((m_value - m_min) / range, 0.0f, 1.0f);
     }
 
-    void progress_bar::draw(ui_context& ctx, visual_state state)
+    void progress_bar::on_draw(draw_context& ctx, visual_state state) const
     {
-        panel::draw(ctx, state | visual_state_flags::round);
+        panel::on_draw(ctx, state | visual_state_flags::round);
 
         const float f = fraction();
         if (f <= 0.0f) {

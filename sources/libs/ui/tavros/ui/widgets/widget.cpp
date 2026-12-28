@@ -165,7 +165,7 @@ namespace tavros::ui
         , m_arranged_for(0.0f, 0.0f, 0.0f, 0.0f)
         , m_measure_valid(false)
         , m_arrange_valid(false)
-        , m_pixel_size(0.0f)
+        , m_snap_size(0.0f)
     {
     }
 
@@ -316,7 +316,7 @@ namespace tavros::ui
 
     aabb2 widget::margin_box() const noexcept
     {
-        return m_bounds.expanded(snap_round(m_margin, m_pixel_size));
+        return m_bounds.expanded(snap_round(m_margin, snap_size()));
     }
 
     aabb2 widget::bounds() const noexcept
@@ -326,7 +326,7 @@ namespace tavros::ui
 
     aabb2 widget::content_box() const noexcept
     {
-        return m_bounds.shrinked(snap_round(m_padding, m_pixel_size));
+        return m_bounds.shrinked(snap_round(m_padding, snap_size()));
     }
 
     void widget::set_horizontal_alignment(alignment align) noexcept
@@ -381,26 +381,29 @@ namespace tavros::ui
         }
     }
 
-    bool widget::needs_layout() const noexcept
-    {
-        return !m_measure_valid || !m_arrange_valid;
-    }
-
     math::vec2 widget::desired_size() const noexcept
     {
         return m_desired_size;
     }
 
-    math::vec2 widget::measure(ui_context& ctx, math::vec2 available) noexcept
+    void widget::update(update_context& ctx)
     {
-        const auto px = ctx.ui_renderer().pixel_size();
-        if (px != m_pixel_size) {
+        const auto px = ctx.pixel_size();
+        if (px != m_snap_size) {
             // The layout was snapped for another pixel size
-            m_pixel_size = px;
+            m_snap_size = px;
             m_measure_valid = false;
             m_arrange_valid = false;
         }
 
+        on_update(ctx);
+        for (auto& child : children()) {
+            child.update(ctx);
+        }
+    }
+
+    math::vec2 widget::measure(math::vec2 available)
+    {
         // The same space as last time and nothing changed: the whole subtree is skipped
         if (m_measure_valid && available.almost_equal(m_measured_for)) {
             return m_desired_size;
@@ -409,21 +412,21 @@ namespace tavros::ui
         const auto content_avail = resolve_content_avail(available);
 
         // Own content (text, image), a plain container has none
-        auto content = measure_content(ctx, content_avail);
+        auto content = measure_content(content_avail);
 
         // Content of the children
         math::vec2 children_size(0.0f, 0.0f);
         if (m_layouter) {
-            children_size = m_layouter->measure(*this, ctx, content_avail);
+            children_size = m_layouter->measure(*this, content_avail);
         } else {
             for (auto& child : children()) {
                 if (!child.is_visible()) {
                     continue;
                 }
 
-                const auto margin = snap_round(child.margin(), m_pixel_size).size();
+                const auto margin = snap_round(child.margin(), snap_size()).size();
                 const auto avail = math::max(content_avail - margin, math::vec2(0.0f));
-                const auto desired = child.measure(ctx, avail) + margin;
+                const auto desired = child.measure(avail) + margin;
 
                 children_size = math::max(children_size, desired);
             }
@@ -431,13 +434,13 @@ namespace tavros::ui
 
         content = math::max(content, children_size);
 
-        m_desired_size = snap_up(resolve_desired_size(content), m_pixel_size);
+        m_desired_size = snap_up(resolve_desired_size(content), snap_size());
         m_measured_for = available;
         m_measure_valid = true;
         return m_desired_size;
     }
 
-    void widget::arrange(aabb2 final_bounds) noexcept
+    void widget::arrange(aabb2 final_bounds)
     {
         // The same rectangle as last time and nothing changed: the whole subtree is skipped
         if (m_arrange_valid && final_bounds.min.almost_equal(m_arranged_for.min) && final_bounds.max.almost_equal(m_arranged_for.max)) {
@@ -445,7 +448,7 @@ namespace tavros::ui
         }
 
         const auto sz = limit_size(final_bounds.size());
-        m_bounds = snap_edges({final_bounds.min, final_bounds.min + sz}, m_pixel_size);
+        m_bounds = snap_edges({final_bounds.min, final_bounds.min + sz}, snap_size());
 
         const auto cb = children_area();
 
@@ -459,7 +462,7 @@ namespace tavros::ui
                     continue;
                 }
 
-                const auto margin = snap_round(child.margin(), m_pixel_size);
+                const auto margin = snap_round(child.margin(), snap_size());
                 const auto desired = child.desired_size();
 
                 const auto avail = math::max(content_size - margin.size(), math::vec2(0.0f));
@@ -516,14 +519,13 @@ namespace tavros::ui
         m_arrange_valid = true;
     }
 
-    void widget::draw(ui_context& ctx, visual_state state)
+    void widget::on_draw(draw_context& ctx, visual_state state) const
     {
         if (state.has_flag(visual_state_flags::debug_draw)) {
-            auto&      r = ctx.ui_renderer();
-            const auto px_size = ctx.ui_renderer().pixel_size();
-            const auto cb = content_box().snapped(px_size);
-            const auto bb = bounds().snapped(px_size);
-            const auto mb = margin_box().snapped(px_size);
+            auto&      r = ctx.renderer();
+            const auto cb = content_box().snapped(snap_size());
+            const auto bb = bounds().snapped(snap_size());
+            const auto mb = margin_box().snapped(snap_size());
 
             // The boxes are shown for the widget that ui_root found under the cursor
             if (state.has_flag(visual_state_flags::debug_hovered)) {
@@ -643,9 +645,13 @@ namespace tavros::ui
         return m_content_offset;
     }
 
-    math::vec2 widget::measure_content(ui_context&, math::vec2) noexcept
+    math::vec2 widget::measure_content(math::vec2)
     {
         return math::vec2(0.0f, 0.0f);
+    }
+
+    void widget::on_update(update_context& ctx)
+    {
     }
 
     void widget::arrange_content(math::vec2)
@@ -661,7 +667,7 @@ namespace tavros::ui
 
     math::vec2 widget::limit_size(math::vec2 size) const noexcept
     {
-        const auto min_sz = math::max(snap_round(m_padding, m_pixel_size).size(), m_min_size);
+        const auto min_sz = math::max(snap_round(m_padding, snap_size()).size(), m_min_size);
         const auto max_sz = math::max(min_sz, m_max_size);
         return math::clamp(size, min_sz, max_sz);
     }
@@ -671,7 +677,7 @@ namespace tavros::ui
         const bool fixed_width = m_size.width > 0.0f;
         const bool fixed_height = m_size.height > 0.0f;
 
-        const auto pad_size = snap_round(m_padding, m_pixel_size).size();
+        const auto pad_size = snap_round(m_padding, snap_size()).size();
         const auto min_sz = math::max(math::vec2(0.0f, 0.0f), m_min_size - pad_size);
         const auto max_sz = math::max(min_sz, m_max_size - pad_size);
         const auto offered = math::vec2{
@@ -687,7 +693,7 @@ namespace tavros::ui
         const bool fixed_width = m_size.width > 0.0f;
         const bool fixed_height = m_size.height > 0.0f;
 
-        const auto from_content = content_size + snap_round(m_padding, m_pixel_size).size();
+        const auto from_content = content_size + snap_round(m_padding, snap_size()).size();
 
         math::vec2 desired;
         desired.width = fixed_width ? m_size.width : from_content.width;
@@ -701,8 +707,13 @@ namespace tavros::ui
         const auto cb = content_box();
         // Scrolling moves the content by whole pixels, so the sizes do not change.
         // m_content_offset stays unrounded, small scroll steps are not lost
-        const auto offset = snap_round(m_content_offset, m_pixel_size);
+        const auto offset = snap_round(m_content_offset, snap_size());
         return {cb.min - offset, cb.max - offset};
+    }
+
+    float widget::snap_size() const noexcept
+    {
+        return m_snap_size;
     }
 
 } // namespace tavros::ui

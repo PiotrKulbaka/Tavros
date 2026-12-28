@@ -29,9 +29,9 @@ namespace tavros::ui
         return m_kind;
     }
 
-    void mark_indicator::draw(ui_context& ctx, visual_state state)
+    void mark_indicator::on_draw(draw_context& ctx, visual_state state) const
     {
-        panel::draw(ctx, m_is_round ? state | visual_state_flags::round : state);
+        panel::on_draw(ctx, m_is_round ? state | visual_state_flags::round : state);
 
         ctx.painter().draw_icon(ctx, m_kind, content_box(), state);
 

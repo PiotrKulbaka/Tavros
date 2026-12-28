@@ -329,6 +329,8 @@ namespace tavros::renderer
 
         [[nodiscard]] scoped_scissor push_scissor_rect(geometry::aabb2 sc, bool intersect_with_previous = true);
 
+        bool has_draw_area() const noexcept;
+
         void  set_scale(float scale) noexcept;
         float scale() const noexcept;
         float pixel_size() const noexcept;
@@ -344,8 +346,10 @@ namespace tavros::renderer
         ui_render_data_t m_ui_render_data;
 
         core::vector<core::item_view<scissor_rect_t>> m_scissor_stack;
-        float                                         m_scale = 1.0f;
-        float                                         m_pixel_size = 1.0f;
+
+        float m_scale = 1.0f;
+        float m_pixel_size = 1.0f;
+        bool  m_has_draw_area = true;
     };
 
 } // namespace tavros::renderer

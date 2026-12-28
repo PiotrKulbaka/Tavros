@@ -6,14 +6,14 @@ namespace tavros::ui
 {
 
     void painter::draw_debug_text_bounds(
-        ui_context&                           ctx,
+        draw_context&                         ctx,
         const renderer::text_archetype&       text,
         const renderer::text_lines_archetype& lines,
         math::vec2                            origin,
         geometry::aabb2                       bbox
     ) const
     {
-        auto& r = ctx.ui_renderer();
+        auto& r = ctx.renderer();
         auto  scope = r.push_scissor_rect(ctx.ui_bounds(), false);
 
         const auto atlas_pad = ctx.font_atlas().sdf_padding_pixels() / ctx.font_atlas().sdf_scale_pixels();
@@ -87,9 +87,9 @@ namespace tavros::ui
         });
     }
 
-    void painter::draw_debug_rect(ui_context& ctx, geometry::aabb2 rect, float thickness_px, math::color32 color) const
+    void painter::draw_debug_rect(draw_context& ctx, geometry::aabb2 rect, float thickness_px, math::color32 color) const
     {
-        auto&      r = ctx.ui_renderer();
+        auto&      r = ctx.renderer();
         auto       scope = r.push_scissor_rect(ctx.ui_bounds(), false);
         const auto px_size = r.pixel_size();
         r.quad(rect.expanded(px_size * thickness_px).snapped(px_size)).cut_quad(rect.snapped(px_size)).fill_color(color).draw();

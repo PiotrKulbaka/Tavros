@@ -61,7 +61,7 @@ namespace tavros::ui
         {
         }
 
-        math::vec2 measure(widget&, ui_context& ctx, math::vec2 avail) noexcept override
+        math::vec2 measure(widget&, math::vec2 avail) noexcept override
         {
             auto&      v = m_view;
             const auto measure_with = [&](bars b) {
@@ -73,7 +73,7 @@ namespace tavros::ui
                 if (v.m_content.scrolls_y()) {
                     space.y = k_max_ui_size;
                 }
-                v.m_content.measure(ctx, space);
+                v.m_content.measure(space);
             };
 
             // The previous bars are the first guess, usually one pass is enough
@@ -180,10 +180,14 @@ namespace tavros::ui
         return true;
     }
 
-    void scroll_view::draw(ui_context& ctx, visual_state state)
+    void scroll_view::on_update(update_context&)
     {
         sync_bars();
-        panel::draw(ctx, state);
+    }
+
+    void scroll_view::on_draw(draw_context& ctx, visual_state state) const
+    {
+        panel::on_draw(ctx, state);
     }
 
     bool scroll_view::supports(widget_capability capability) const noexcept

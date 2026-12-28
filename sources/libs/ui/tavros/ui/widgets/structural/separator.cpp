@@ -58,9 +58,9 @@ namespace tavros::ui
         return m_spacing;
     }
 
-    void separator::draw(ui_context& ctx, visual_state state)
+    void separator::on_draw(draw_context& ctx, visual_state state) const
     {
-        panel::draw(ctx, state);
+        panel::on_draw(ctx, state);
 
         if (state.has_flag(visual_state_flags::debug_show_info)) {
             // clang-format off

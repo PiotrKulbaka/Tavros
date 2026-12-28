@@ -44,8 +44,6 @@ namespace tavros::ui
         /// @brief Sets the handler that is called when the state of the checkbox changed.
         void set_on_toggled(toggle_handler handler);
 
-        void draw(ui_context& ctx, visual_state state) override;
-
         bool supports(widget_capability capability) const noexcept override;
 
         bool on_mouse_down(const mouse_down_event_args& args) override;

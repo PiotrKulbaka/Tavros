@@ -60,15 +60,14 @@ namespace tavros::ui
         }
     } // namespace
 
-    debug_overlay::debug_overlay(ui_context* ctx) noexcept
-        : m_ctx(ctx)
-        , m_font(nullptr)
+    debug_overlay::debug_overlay(const assets::font* font) noexcept
+        : m_font(font)
         , m_font_size(static_cast<float>(k_default_font_size_pt))
         , m_font_color(math::colors::k_black)
         , m_max_width(k_default_max_width)
         , m_precision(k_default_precision)
     {
-        TAV_ASSERT(m_ctx);
+        TAV_ASSERT(m_font);
     }
 
     void debug_overlay::set_position(math::vec2 pos) noexcept
@@ -79,12 +78,6 @@ namespace tavros::ui
     void debug_overlay::set_max_width(float w) noexcept
     {
         m_max_width = w;
-    }
-
-    debug_overlay& debug_overlay::font_family(core::string_view family) noexcept
-    {
-        m_font = m_ctx->load_font(family);
-        return *this;
     }
 
     debug_overlay& debug_overlay::font_size(float size) noexcept
@@ -110,8 +103,8 @@ namespace tavros::ui
         if (str.empty()) {
             return;
         }
-        const auto* font = m_font ? m_font : m_ctx->default_font();
-        m_text.append_text(str, {font, m_ctx->pt_to_dp(size), color});
+        constexpr float k_dp_per_pt = 96.0f / 72.0f;
+        m_text.append_text(str, {m_font, size * k_dp_per_pt, color});
     }
 
     debug_overlay& debug_overlay::emit(core::string_view text, const write_style& st)
@@ -280,7 +273,7 @@ namespace tavros::ui
         return *this;
     }
 
-    void debug_overlay::draw_and_reset()
+    void debug_overlay::draw_and_reset(draw_context& ctx)
     {
         if (m_text.empty()) {
             return;
@@ -292,7 +285,7 @@ namespace tavros::ui
         constexpr float k_border = 3.0f;
         constexpr float k_border_radius = 8.0f;
 
-        const auto screen_bounds = m_ctx->ui_bounds();
+        const auto screen_bounds = ctx.ui_bounds();
         const auto overlay_pos = m_position + math::vec2(k_pad);
         const auto text_bounds = m_text.layout();
 
@@ -305,7 +298,7 @@ namespace tavros::ui
         const auto bounds = geometry::aabb2(origin.x, origin.y, origin.x + size.x, origin.y + size.y);
         const auto panel_bounds = bounds.expanded(k_pad);
 
-        auto& r = m_ctx->ui_renderer();
+        auto& r = ctx.renderer();
 
         // Shadow
         r.rect(panel_bounds, radius4(k_border_radius))
@@ -326,7 +319,7 @@ namespace tavros::ui
             .draw();
 
         // Text
-        m_ctx->painter().draw_text(*m_ctx, m_text.glyphs(), m_text.lines(), origin, bounds, visual_state_flags::debug_no_shadow);
+        ctx.painter().draw_text(ctx, m_text.glyphs(), m_text.lines(), origin, bounds, visual_state_flags::debug_no_shadow);
 
         m_text.clear();
     }

@@ -180,19 +180,12 @@ namespace tavros::ui
         return m_wrap_words;
     }
 
-    math::vec2 label::measure_content(ui_context& ctx, math::vec2 content_avail) noexcept
+    math::vec2 label::measure_content(math::vec2 content_avail)
     {
         if (m_columns > 0) {
             if (const float w = static_cast<float>(m_columns) * cell_width(); w > 0.0f) {
                 content_avail.width = w;
             }
-        }
-
-        m_dpi_multiplier = ctx.pt_to_dp(1.0f);
-        // The font needs ctx, so the glyphs are built here and measure_content() has seen the old ones.
-        // The layout is invalidated, the next layout measures the new text.
-        if (update_text(ctx)) {
-            invalidate_layout();
         }
 
         // rich_text lays out again only if the text or one of these parameters changed
@@ -218,9 +211,57 @@ namespace tavros::ui
         }
     }
 
-    void label::draw(ui_context& ctx, visual_state state)
+    void label::on_update(update_context& ctx)
     {
-        widget::draw(ctx, state);
+        if (m_dirty_color) {
+            m_text_style.color = m_font_color;
+            m_dirty_color = false;
+            m_text.set_text_color(m_font_color);
+        }
+
+        m_dpi_multiplier = ctx.pt_to_dp(1.0f);
+
+        // A change of the color alone does not change the size of the text
+        const bool changes_size = m_dirty_family || m_dirty_size || m_dirty_text;
+
+        if (m_dirty_family) {
+            m_text_style.font = ctx.load_font(m_font_family);
+            m_dirty_family = false;
+            m_dirty_text = true;
+        }
+
+        if (m_dirty_size) {
+            m_text_style.size = m_font_size * m_dpi_multiplier;
+            m_dirty_size = false;
+            m_dirty_text = true;
+        }
+
+        if (m_dirty_color) {
+            m_text_style.color = m_font_color;
+            m_dirty_color = false;
+            m_dirty_text = true;
+        }
+
+        if (!m_dirty_text) {
+            return;
+        }
+        m_dirty_text = false;
+
+        // rich_text requires a font: if the family was not found, nothing is drawn
+        if (m_text_style.font) {
+            m_text.set_default_text_style(m_text_style);
+            m_text.set_text(m_edit.text(), m_text_style);
+        } else {
+            m_text.set_default_text_style({.font = ctx.default_font(), .size = m_text_style.size, .color = m_text_style.color});
+            m_text.clear();
+        }
+
+        invalidate_layout();
+    }
+
+    void label::on_draw(draw_context& ctx, visual_state state) const
+    {
+        widget::on_draw(ctx, state);
 
         if (state.has_flag(visual_state_flags::debug_show_info)) {
             // clang-format off
@@ -235,12 +276,6 @@ namespace tavros::ui
 
         if (m_text.empty()) {
             return;
-        }
-
-        if (m_dirty_color) {
-            m_text_style.color = m_font_color;
-            m_dirty_color = false;
-            m_text.set_text_color(m_font_color);
         }
 
         ctx.painter().draw_text(ctx, glyphs(), lines(), text_origin(), content_box(), state);
@@ -303,46 +338,6 @@ namespace tavros::ui
             invalidate_layout();
         }
         return modified;
-    }
-
-    bool label::update_text(ui_context& ctx)
-    {
-        // A change of the color alone does not change the size of the text
-        const bool changes_size = m_dirty_family || m_dirty_size || m_dirty_text;
-
-        if (m_dirty_family) {
-            m_text_style.font = ctx.load_font(m_font_family);
-            m_dirty_family = false;
-            m_dirty_text = true;
-        }
-
-        if (m_dirty_size) {
-            m_text_style.size = m_font_size * m_dpi_multiplier;
-            m_dirty_size = false;
-            m_dirty_text = true;
-        }
-
-        if (m_dirty_color) {
-            m_text_style.color = m_font_color;
-            m_dirty_color = false;
-            m_dirty_text = true;
-        }
-
-        if (!m_dirty_text) {
-            return false;
-        }
-        m_dirty_text = false;
-
-        // rich_text requires a font: if the family was not found, nothing is drawn
-        if (m_text_style.font) {
-            m_text.set_default_text_style(m_text_style);
-            m_text.set_text(m_edit.text(), m_text_style);
-        } else {
-            m_text.set_default_text_style({.font = ctx.default_font(), .size = m_text_style.size, .color = m_text_style.color});
-            m_text.clear();
-        }
-
-        return changes_size;
     }
 
 } // namespace tavros::ui

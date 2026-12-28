@@ -18,7 +18,7 @@ namespace tavros::ui
 
         ui::surface_role surface_role() const noexcept;
 
-        void draw(ui_context& ctx, visual_state state) override;
+        void on_draw(draw_context& ctx, visual_state state) const override;
 
     private:
         ui::surface_role m_role;

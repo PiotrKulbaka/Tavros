@@ -46,7 +46,7 @@ namespace tavros::ui
         /// @brief Returns the bounds of the thumb, an empty box if there is nothing to scroll.
         aabb2 thumb_bounds() const noexcept;
 
-        void draw(ui_context& ctx, visual_state state) override;
+        void on_draw(draw_context& ctx, visual_state state) const override;
 
         bool hit_test(math::vec2 pos) const noexcept override;
 

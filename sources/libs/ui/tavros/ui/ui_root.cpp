@@ -68,21 +68,31 @@ namespace tavros::ui
     {
     }
 
-    void ui_root::set_scale(float scale) noexcept
-    {
-        m_scale = scale;
-    }
-
     widget& ui_root::root() noexcept
     {
         return m_root;
     }
 
-    void ui_root::process_input(input::event_args_queue_view events)
+    void ui_root::process_frame(geometry::aabb2 frame_bounds, float dt)
     {
+        m_dt = dt;
+        m_ctx.set_delta_time(dt);
+        m_ctx.draw_ctx().renderer().set_scale(m_ui_scale);
+        m_root.update(m_ctx.update_ctx());
+        layout(geometry::aabb2(frame_bounds.min / m_ui_scale, frame_bounds.max / m_ui_scale));
+        draw();
+    }
+
+    void ui_root::process_input(input::event_args_queue_view events, float ui_scale)
+    {
+        TAV_ASSERT(ui_scale > 0.01f);
+
+        m_ui_scale = ui_scale;
+        const auto inv = 1.0f / m_ui_scale;
+
         for (const auto& ce : events) {
             auto e = ce;
-            e.vec /= m_scale;
+            e.vec *= inv;
             if (e.type == input::event_type::activate) {
                 m_is_active = true;
             }
@@ -114,7 +124,7 @@ namespace tavros::ui
                         m_debug_overlay_target = nullptr;
                     } else {
                         m_debug_overlay_target = m_debug_hovered;
-                        m_ctx.overlay().set_position(m_ctx.mouse_pos());
+                        m_ctx.draw_ctx().overlay().set_position(m_ctx.mouse_pos());
                     }
                 }
             }
@@ -123,26 +133,26 @@ namespace tavros::ui
 
     void ui_root::layout(geometry::aabb2 bounds) noexcept
     {
-        m_bounds = geometry::aabb2(bounds.min / m_scale, bounds.max / m_scale);
-        m_ctx.set_ui_bounds(m_bounds);
+        const auto size = bounds.size();
+
+        m_ctx.set_ui_bounds(bounds);
 
         // The setters invalidate the layout only if the value has changed
-        m_root.set_size(m_bounds.size());
-        m_root.set_max_size(m_bounds.size());
+        m_root.set_size(size);
+        m_root.set_max_size(size);
 
         // Measure first: in arrange() the layouters read the desired sizes of the children
-        m_root.measure(m_ctx, m_bounds.size());
-        m_root.arrange(m_bounds);
+        m_root.measure(size);
+        m_root.arrange(bounds);
     }
 
-    void ui_root::draw(float dt)
+    void ui_root::draw()
     {
-        m_ctx.set_delta_time(dt);
         m_ctx.update_font_atlas();
 
         // The hit test for the debug overlay is done only while the debug draw is on
         m_debug_hovered = nullptr;
-        visual_state initial_state = get_initial_state(); // visual_state_flags::secondary | visual_state_flags::success;
+        visual_state initial_state = visual_state(); // visual_state_flags::secondary | visual_state_flags::success;
         if (m_debug_overlay) {
             if (m_is_mouse_over_window && m_is_active) {
                 m_debug_hovered = find_deepest_in_pos(&m_root, m_input_router.mouse_pos());
@@ -151,53 +161,14 @@ namespace tavros::ui
         }
 
         m_ctx.set_mouse_pos(m_input_router.mouse_pos());
-        m_ctx.ui_renderer().set_scale(m_scale);
 
-        draw_r(&m_root, initial_state);
+        draw_r(m_root, initial_state);
 
         if (m_debug_overlay) {
-            m_ctx.overlay().draw_and_reset();
+            m_ctx.draw_ctx().overlay().draw_and_reset(m_ctx.draw_ctx());
         }
 
-        m_rs->add_data(renderer::fd_ui_draw_data{std::move(m_ctx.ui_renderer().take())});
-    }
-
-    visual_state ui_root::get_initial_state() const noexcept
-    {
-        visual_state state;
-
-        switch (m_accent) {
-        case accent_type::inherit:
-            break;
-        case accent_type::primary:
-            state = state | visual_state_flags::primary;
-            break;
-        case accent_type::secondary:
-            state = state | visual_state_flags::secondary;
-            break;
-        case accent_type::ghost:
-            state = state | visual_state_flags::ghost;
-            break;
-        }
-
-        switch (m_semantic) {
-        case semantic_type::inherit:
-            break;
-        case semantic_type::neutral:
-            state = state | visual_state_flags::neutral;
-            break;
-        case semantic_type::success:
-            state = state | visual_state_flags::success;
-            break;
-        case semantic_type::warning:
-            state = state | visual_state_flags::warning;
-            break;
-        case semantic_type::danger:
-            state = state | visual_state_flags::danger;
-            break;
-        }
-
-        return state;
+        m_rs->add_data(renderer::fd_ui_draw_data{std::move(m_ctx.draw_ctx().renderer().take())});
     }
 
     void ui_root::unprocessed_event(const input::event_args& e) const
@@ -207,44 +178,47 @@ namespace tavros::ui
         }
     }
 
-    void ui_root::draw_r(widget* node, visual_state inherited_state)
+    void ui_root::draw_r(widget& node, visual_state inherited_state)
     {
-        if (!node->is_visible()) {
+        if (!node.is_visible()) {
             return;
         }
 
-        if (node == m_input_router.hovered()) {
+        const auto* p = &node;
+        if (p == m_input_router.hovered()) {
             inherited_state = inherited_state | visual_state_flags::hovered;
         }
-        if (node == m_input_router.captured()) {
+        if (p == m_input_router.captured()) {
             inherited_state = inherited_state | visual_state_flags::pressed;
         }
-        if (node == m_input_router.keyboard_focus()) {
+        if (p == m_input_router.keyboard_focus()) {
             inherited_state = inherited_state | visual_state_flags::focused;
         } else {
             inherited_state = inherited_state & ~visual_state_flags::focused;
         }
-        if (!node->is_enabled()) {
+        if (!node.is_enabled()) {
             inherited_state = inherited_state | visual_state_flags::disabled;
         }
 
-        inherited_state = apply_accent(inherited_state, node->accent());
-        inherited_state = apply_semantic(inherited_state, node->semantic());
+        inherited_state = apply_accent(inherited_state, node.accent());
+        inherited_state = apply_semantic(inherited_state, node.semantic());
 
-        // Only this widget gets debug_hovered and debug_show_info, the children do not inherit them
-        auto this_node_state = inherited_state;
-        if (node == m_debug_hovered) {
-            this_node_state = this_node_state | visual_state_flags::debug_hovered;
+        if (m_ctx.draw_ctx().renderer().has_draw_area()) {
+            // Only this widget gets debug_hovered and debug_show_info, the children do not inherit them
+            auto this_node_state = inherited_state;
+            if (p == m_debug_hovered) {
+                this_node_state = this_node_state | visual_state_flags::debug_hovered;
+            }
+            if (p == m_debug_overlay_target) {
+                this_node_state = this_node_state | visual_state_flags::debug_show_info;
+            }
+
+            node.on_draw(m_ctx.draw_ctx(), this_node_state);
         }
-        if (node == m_debug_overlay_target) {
-            this_node_state = this_node_state | visual_state_flags::debug_show_info;
-        }
 
-        node->draw(m_ctx, this_node_state);
-
-        auto g = m_ctx.ui_renderer().push_scissor_rect(node->bounds());
-        for (auto& child : node->children()) {
-            draw_r(&child, inherited_state);
+        auto g = m_ctx.draw_ctx().renderer().push_scissor_rect(node.bounds());
+        for (auto& child : node.children()) {
+            draw_r(child, inherited_state);
         }
     }
 

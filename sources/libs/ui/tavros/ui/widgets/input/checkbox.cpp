@@ -70,11 +70,6 @@ namespace tavros::ui
         m_on_toggled = std::move(handler);
     }
 
-    void checkbox::draw(ui_context& ctx, visual_state state)
-    {
-        panel::draw(ctx, state);
-    }
-
     bool checkbox::supports(widget_capability capability) const noexcept
     {
         return capability == widget_capability::pointer;

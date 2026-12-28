@@ -48,10 +48,10 @@ namespace tavros::ui
         void          set_tint(math::color32 color) noexcept;
         math::color32 tint() const noexcept;
 
-        void draw(ui_context& ctx, visual_state state) override;
+        void on_draw(draw_context& ctx, visual_state state) const override;
 
     protected:
-        math::vec2 measure_content(ui_context& ctx, math::vec2 content_avail) noexcept override;
+        math::vec2 measure_content(math::vec2 content_avail) override;
 
     private:
         enum class kind : uint8

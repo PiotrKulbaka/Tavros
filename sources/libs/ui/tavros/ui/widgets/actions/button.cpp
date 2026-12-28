@@ -37,9 +37,9 @@ namespace tavros::ui
         m_on_click = std::move(handler);
     }
 
-    void button::draw(ui_context& ctx, visual_state state)
+    void button::on_draw(draw_context& ctx, visual_state state) const
     {
-        panel::draw(ctx, state);
+        panel::on_draw(ctx, state);
     }
 
     bool button::supports(widget_capability capability) const noexcept

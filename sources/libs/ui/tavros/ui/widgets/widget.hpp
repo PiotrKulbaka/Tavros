@@ -147,8 +147,6 @@ namespace tavros::ui
          */
         void invalidate_layout() noexcept;
 
-        /// @brief Returns true if measure() or arrange() have to do the work again.
-        bool needs_layout() const noexcept;
 
         /**
          * @brief Returns the answer of the last measure().
@@ -157,25 +155,20 @@ namespace tavros::ui
          */
         math::vec2 desired_size() const noexcept;
 
+
+        virtual void on_update(update_context& ctx);
+
         /**
-         * @brief First layout pass (Measure): computes the desired size of the widget.
+         * @brief Measures the own content of the widget, without padding and children.
          * @param ctx UI context.
-         * @param available Maximum space offered by the parent (padding included, margin excluded).
-         * @return Desired size in `bounds` coordinates.
-         * @details The answer is cached: if the same space is offered again and the layout is not
-         *          invalidated, the whole subtree is skipped.
+         * @param content_avail Space offered to the content (padding already subtracted).
+         * @return Size that the own content needs, {0, 0} by default.
+         * @details A widget with its own content (label, image) overrides it. The children are measured
+         *          by measure() itself, the result is the biggest of the two sizes.
          */
-        math::vec2 measure(ui_context& ctx, math::vec2 available) noexcept;
+        virtual math::vec2 measure_content(math::vec2 content_avail);
 
-        /**
-         * @brief Second layout pass (Arrange): assigns the final rectangle to the widget and places its children.
-         * @param final_bounds Final rectangle in UI space (margin excluded).
-         * @details Skipped together with the whole subtree if the same rectangle is given again
-         *          and the layout is not invalidated.
-         */
-        void arrange(aabb2 final_bounds) noexcept;
-
-        // ---------------- Drawing and hit testing ----------------
+        virtual void arrange_content(math::vec2 final_size);
 
         /**
          * @brief Renders the widget and its children.
@@ -183,7 +176,7 @@ namespace tavros::ui
          * @param state Visual state of the widget.
          * @note Standard traversal order: self first, followed by children in z-order.
          */
-        virtual void draw(ui_context& ctx, visual_state state);
+        virtual void on_draw(draw_context& ctx, visual_state state) const;
 
         /**
          * @brief Tests whether a point lies within the interactive area of the widget.
@@ -191,6 +184,7 @@ namespace tavros::ui
          * @return True if `pos` is inside `bounds()`.
          */
         virtual bool hit_test(math::vec2 pos) const noexcept;
+
 
         /// @brief Tells whether the widget takes part in the given kind of input routing. False by default.
         virtual bool supports(widget_capability capability) const noexcept;
@@ -253,19 +247,29 @@ namespace tavros::ui
         void       set_content_offset(math::vec2 offset) noexcept;
         math::vec2 content_offset() const noexcept;
 
-    protected:
+    public:
+        void update(update_context& ctx);
+
         /**
-         * @brief Measures the own content of the widget, without padding and children.
+         * @brief First layout pass (Measure): computes the desired size of the widget.
          * @param ctx UI context.
-         * @param content_avail Space offered to the content (padding already subtracted).
-         * @return Size that the own content needs, {0, 0} by default.
-         * @details A widget with its own content (label, image) overrides it. The children are measured
-         *          by measure() itself, the result is the biggest of the two sizes.
+         * @param available Maximum space offered by the parent (padding included, margin excluded).
+         * @return Desired size in `bounds` coordinates.
+         * @details The answer is cached: if the same space is offered again and the layout is not
+         *          invalidated, the whole subtree is skipped.
          */
-        virtual math::vec2 measure_content(ui_context& ctx, math::vec2 content_avail) noexcept;
+        math::vec2 measure(math::vec2 available);
 
-        virtual void arrange_content(math::vec2 final_size);
+        /**
+         * @brief Second layout pass (Arrange): assigns the final rectangle to the widget and places its children.
+         * @param final_bounds Final rectangle in UI space (margin excluded).
+         * @details Skipped together with the whole subtree if the same rectangle is given again
+         *          and the layout is not invalidated.
+         */
+        void arrange(aabb2 final_bounds);
 
+
+    protected:
         void invalidate_arrange() noexcept;
 
         /// @brief Clamps a size to the minimum (at least the padding) and maximum size.
@@ -289,10 +293,7 @@ namespace tavros::ui
         /// @brief Rectangle in which the children are placed.
         virtual aabb2 children_area() const noexcept;
 
-        float snap_size() const noexcept
-        {
-            return m_pixel_size;
-        }
+        float snap_size() const noexcept;
 
     protected:
         using layouter_t = core::unique_ptr<basic_layouter>;
@@ -318,7 +319,7 @@ namespace tavros::ui
         aabb2      m_arranged_for;   // Rectangle given in the last arrange().
         bool       m_measure_valid;  // True if m_desired_size can be reused.
         bool       m_arrange_valid;  // True if the children are already placed for m_arranged_for.
-        float      m_pixel_size;
+        float      m_snap_size;
     };
 
 } // namespace tavros::ui

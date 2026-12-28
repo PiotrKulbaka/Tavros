@@ -10,7 +10,7 @@
 namespace tavros::ui
 {
 
-    class ui_context;
+    class draw_context;
 
     class debug_overlay
     {
@@ -54,13 +54,12 @@ namespace tavros::ui
         static constexpr auto k_good_val_style = write_style{k_default_font_size_pt, math::colors::k_green, 0, -1, 2, 10, core::flags<write_flags>(write_flags::int_prefix) | write_flags::alt_bool, 0};
 
     public:
-        explicit debug_overlay(ui_context* ctx) noexcept;
+        explicit debug_overlay(const assets::font* font) noexcept;
         ~debug_overlay() noexcept = default;
 
         void set_position(math::vec2 pos) noexcept;
         void set_max_width(float w) noexcept;
 
-        debug_overlay& font_family(core::string_view family) noexcept;
         debug_overlay& font_size(float size) noexcept;
         debug_overlay& font_color(math::color32 color) noexcept;
         debug_overlay& real_precision(int32 p) noexcept;
@@ -187,7 +186,7 @@ namespace tavros::ui
             return write(v, k_text_style);
         }
 
-        void draw_and_reset();
+        void draw_and_reset(draw_context& ctx);
 
     private:
         /// Writes the text with the style: resolves "auto" fields, cuts to max_width, pads by align.
@@ -210,7 +209,6 @@ namespace tavros::ui
         debug_overlay& write_aabb2(aabb2 v, write_style st = {});
 
     private:
-        ui_context*         m_ctx;
         renderer::rich_text m_text;
         const assets::font* m_font;
         float               m_font_size;
