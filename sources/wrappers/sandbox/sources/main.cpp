@@ -1,6 +1,7 @@
 ﻿#include "render_app_base.hpp"
 
 #include "free_camera.hpp"
+#include "ogf_animated_model.hpp"
 
 #include <tavros/core/type_info.hpp>
 
@@ -18,172 +19,17 @@
 #include <tavros/renderer/text/text_layouter.hpp>
 #include <tavros/renderer/renderer/ui_renderer.hpp>
 
-#include <tavros/ui/ui_root.hpp>
-#include <tavros/ui/layout/linear_layouter.hpp>
-#include <tavros/ui/static/label.hpp>
-#include <tavros/ui/static/separator.hpp>
-#include <tavros/ui/static/image_view.hpp>
-#include <tavros/ui/static/panel.hpp>
-#include <tavros/ui/static/progress_bar.hpp>
-#include <tavros/ui/button/button.hpp>
-#include <tavros/ui/button/checkbox.hpp>
-#include <tavros/ui/button/radio_button.hpp>
-#include <tavros/ui/interactive/axis_gizmo.hpp>
-#include <tavros/ui/interactive/text_input.hpp>
-#include <tavros/ui/interactive/drag_value.hpp>
-#include <tavros/ui/interactive/tree_view.hpp>
-#include <tavros/ui/interactive/splitter.hpp>
+#include <tavros/ui/all.hpp>
 
 #include <tavros/core/debug/debug.hpp>
 
 #include <tracy/Tracy.hpp>
-
-constexpr uint32 k_msaa = 1;
 
 namespace fs = tavros::filesystem;
 namespace rhi = tavros::renderer::rhi;
 
 
 static tavros::core::logger logger("main");
-//
-// namespace tavros::ui
-//{
-//    struct file_tree_icons
-//    {
-//        tree_icon_id folder = 0;
-//        tree_icon_id folder_open = 0;
-//        tree_icon_id file = 0;
-//    };
-//
-//    // path::string() on Windows uses the ANSI code page, so node strings are converted as UTF-8
-//
-//    inline std::string path_to_utf8(const std::filesystem::path& path)
-//    {
-//        const auto str = path.u8string();
-//        return std::string(str.begin(), str.end());
-//    }
-//
-//    inline std::filesystem::path path_from_utf8(const std::string& str)
-//    {
-// #if defined(__cpp_char8_t)
-//        return std::filesystem::path(std::u8string(str.begin(), str.end()));
-// #else
-//        return std::filesystem::u8path(str);
-// #endif
-//    }
-//
-//    namespace detail
-//    {
-//        /// Case insensitive sort key for Latin and Cyrillic names
-//        inline std::u32string sort_key(const std::filesystem::path& name)
-//        {
-//            auto key = name.u32string();
-//            for (auto& c : key) {
-//                if ((c >= U'A' && c <= U'Z') || (c >= 0x0410 && c <= 0x042F)) {
-//                    c += 32;
-//                } else if (c == 0x0401 || c == 0x0451) { // Ё sorts together with Е
-//                    c = 0x0435;
-//                }
-//            }
-//            return key;
-//        }
-//    } // namespace detail
-//
-//    /**
-//     * @brief Replaces the children of the node with the contents of the directory stored in node.data.
-//     * @details Reads one level only: subdirectories become expandable nodes without children.
-//     *          Directories go first, both groups are sorted by name.
-//     * @return false if the directory could not be read completely.
-//     */
-//    inline bool load_directory(tree_node& node, const file_tree_icons& icons)
-//    {
-//        namespace fs = std::filesystem;
-//
-//        struct entry_t
-//        {
-//            bool           is_file;
-//            std::u32string key;
-//            std::string    name;
-//            std::string    path;
-//        };
-//
-//        std::vector<entry_t> entries;
-//        std::error_code      error;
-//
-//        // Non throwing iteration: access to some directories is denied
-//        auto it = fs::directory_iterator(path_from_utf8(node.data), fs::directory_options::skip_permission_denied, error);
-//
-//        for (; !error && it != fs::directory_iterator(); it.increment(error)) {
-//            std::error_code type_error;
-//            const bool      is_directory = it->is_directory(type_error);
-//
-//            try {
-//                const auto name = it->path().filename();
-//                entries.push_back({!is_directory, detail::sort_key(name), path_to_utf8(name), path_to_utf8(it->path())});
-//            } catch (const std::system_error&) {
-//                // The name cannot be converted to Unicode, the entry is skipped
-//            }
-//        }
-//
-//        std::sort(entries.begin(), entries.end(), [](const entry_t& a, const entry_t& b) {
-//            return std::tie(a.is_file, a.key, a.name) < std::tie(b.is_file, b.key, b.name);
-//        });
-//
-//        node.clear_children();
-//
-//        for (auto& entry : entries) {
-//            auto& child = node.add_child(std::move(entry.name), entry.is_file ? icons.file : icons.folder);
-//            child.data = std::move(entry.path);
-//
-//            if (!entry.is_file) {
-//                child.expanded_icon = icons.folder_open;
-//                child.set_expandable(true);
-//            }
-//        }
-//
-//        // An empty directory has nothing to expand
-//        if (entries.empty()) {
-//            node.set_expanded(false);
-//            node.set_expandable(false);
-//        }
-//
-//        return !error;
-//    }
-//
-//    /**
-//     * @brief Clears the model and shows the directory as the only top level node, already expanded.
-//     * @return false if the path is not a directory.
-//     */
-//    inline bool set_root_directory(tree_model& model, const std::filesystem::path& directory, const file_tree_icons& icons)
-//    {
-//        namespace fs = std::filesystem;
-//
-//        model.root().clear_children();
-//
-//        std::error_code error;
-//        auto            path = fs::absolute(directory, error).lexically_normal();
-//
-//        if (error || !fs::is_directory(path, error)) {
-//            return false;
-//        }
-//
-//        // Drops the trailing separator, but keeps "C:\" and "/"
-//        if (!path.has_filename() && path.has_relative_path()) {
-//            path = path.parent_path();
-//        }
-//
-//        const auto name = path.has_filename() ? path.filename() : path;
-//
-//        auto& node = model.root().add_child(path_to_utf8(name), icons.folder);
-//        node.data = path_to_utf8(path);
-//        node.expanded_icon = icons.folder_open;
-//        node.set_expandable(true);
-//        node.set_expanded(true);
-//
-//        load_directory(node, icons);
-//        return true;
-//    }
-//} // namespace tavros::ui
 
 namespace tavros::renderer::dbg
 {
@@ -1031,7 +877,7 @@ namespace tavros::renderer::dbg
     {
         reset_state(d);
         // Centered at the origin: the colored lines are the real world X and Y axes
-        grid_xy(d, vec3(0.0f, 0.0f, 0.0f), 24.0f, 1.0f, 5, rgba(0.25f, 0.25f, 0.28f), rgba(0.45f, 0.45f, 0.5f), rgba(1.0f, 0.25f, 0.25f), rgba(0.2f, 1.0f, 0.3f));
+        // grid_xy(d, vec3(0.0f, 0.0f, 0.0f), 24.0f, 1.0f, 5, rgba(0.25f, 0.25f, 0.28f), rgba(0.45f, 0.45f, 0.5f), rgba(1.0f, 0.25f, 0.25f), rgba(0.2f, 1.0f, 0.3f));
         axes(d, vec3(0.0f, 0.0f, 0.0f), 2.0f);
     }
 
@@ -1680,15 +1526,72 @@ public:
     {
         ZoneScopedNC("Frame", 0xFFFFFF);
 
-        process_input(events, time_us);
+        {
+            ZoneScopedNC("InputProcessEvents", 0x9C27B0);
+            m_input_manager.begin_frame(tavros::system::application::instance().highp_time_us());
+            m_ui->process_input(events);
+            handle_window_resize();
 
-        m_ui->process_input(events);
+            float delta_time_sec = static_cast<float>(time_us.count()) / 1'000'000.0f;
+            if (m_input_manager.is_mouse_button_held(tavros::input::mouse_button::middle)) {
+                m_cam_animator.stop();
+            }
+            m_cam_animator.update(delta_time_sec); // dt в секундах
+            m_free_cam.update(m_input_manager, time_us);
+        }
+
 
         float delta_time_sec = static_cast<float>(time_us.count()) / 1'000'000.0f;
         time_sec += delta_time_sec;
 
 
-        tavros::renderer::dbg::showcase_all(m_dbg_renderer, time_sec, true);
+        if (m_checkbox_show_debug_items.is_checked()) {
+            tavros::renderer::dbg::showcase_all(m_dbg_renderer, time_sec, true);
+        }
+
+        if (m_checkbox_show_wireframe.is_checked()) {
+            using tavros::math::color32;
+            using tavros::math::mat4;
+            using tavros::math::vec4;
+
+            const vec4 x(1.0f, 0.0f, 0.0f, 0.0f);
+            const vec4 y(0.0f, 1.0f, 0.0f, 0.0f);
+            const vec4 z(0.0f, 0.0f, 1.0f, 0.0f);
+
+            const color32 x_color{167, 56, 83, 255};
+            const color32 y_color{107, 142, 35, 255};
+            const color32 z_color{59, 131, 189, 255};
+
+            mat4                                 transform(1.0f);
+            tavros::renderer::debug_grid_style_t style;
+
+            const auto set_plane = [&](const vec4& u, const vec4& v, const vec4& n, color32 u_color, color32 v_color) {
+                transform[0] = u;
+                transform[1] = v;
+                transform[2] = n;
+                style.axis_u_color = u_color;
+                style.axis_v_color = v_color;
+            };
+
+            bool selected = true;
+            if (m_radio_button_grid_plane_xy.is_checked()) {
+                set_plane(x, y, z, x_color, y_color);
+            } else if (m_radio_button_grid_plane_yz.is_checked()) {
+                set_plane(y, z, x, y_color, z_color);
+            } else if (m_radio_button_grid_plane_zx.is_checked()) {
+                set_plane(z, x, y, z_color, x_color);
+            } else {
+                selected = false;
+            }
+
+            if (selected) {
+                m_dbg_renderer.grid(transform, style);
+            }
+        }
+
+        if (m_checkbox_show_skybox.is_checked() && m_sky_textures[m_sky_index].is_ready()) {
+            m_dbg_renderer.skybox(m_sky_textures[m_sky_index]->gpu_texture());
+        }
 
         //  m_axis_gizmo_view.set_view_rotation(tavros::math::mat3(m_free_cam.camera().view_matrix()));
 
@@ -1696,23 +1599,19 @@ public:
          m_drag_value_view_Y.set_value(m_free_cam.pivot().y);
          m_drag_value_view_Z.set_value(m_free_cam.pivot().z);*/
 
+        m_anim.update(delta_time_sec);
+        if (m_checkbox_show_model.is_checked()) {
+            draw_model();
+        }
+
         m_renderer->begin_frame(time_us.count());
         m_renderer->add_data(tavros::renderer::fd_camera{m_free_cam.camera()});
-        m_renderer->add_data(tavros::renderer::fd_graphics_settings{16});
+        m_renderer->add_data(tavros::renderer::fd_graphics_settings{m_msaa});
         m_renderer->add_data(tavros::renderer::fd_debug_draw_data{m_dbg_renderer.take()});
-
-        // auto smp = m_renderer->resource_manager()->sampler(static_cast<tavros::renderer::sampler_preset>(m_smp_index));
-        // frame.commands().bind_pipeline(m_skybox_pipeline->gpu_pipeline());
-        // auto tex = m_sky_textures[m_sky_index];
-        // frame.commands().bind_shader_textures(rhi::texture_binding{tex->gpu_texture(), smp, 0});
-        // frame.commands().draw(36);
-
-        // draw_world_grid(frame.commands(), 0);
-        // draw_world_axis({m_input_manager.window_size().width - 120.0f, 120.0f}, 90.0f);
-
 
         update_hud(delta_time_sec);
 
+        m_ui->set_scale(scale());
         m_ui->layout({0.0f, 0.0f, static_cast<float>(m_input_manager.window_size().width), static_cast<float>(m_input_manager.window_size().height)});
         m_ui->draw(delta_time_sec);
 
@@ -1726,6 +1625,117 @@ public:
     }
 
 private:
+    // ==================================================================
+    // OGF model
+    // ==================================================================
+
+    bool load_model(const std::string& path)
+    {
+        ZoneScopedNC("LoadModel", 0x607D8B);
+
+        try {
+            auto data = m_am->read_binary(path);
+            if (data.size_bytes() == 0) {
+                logger.error("Model '{}': file not found or empty", path);
+                return false;
+            }
+
+            auto read_omf = [this](const std::string& ref) {
+                std::string file = "meshes/" + ref + ".omf";
+                std::replace(file.begin(), file.end(), '\\', '/');
+                if (ref.find('*') != std::string::npos) {
+                    logger.warning("Wildcard motion ref is not supported: {}", file);
+                    /* PASTE перечисление файлов по маске */
+                    return decltype(m_am->read_binary(file)){};
+                }
+                logger.info("Loading motions: {}", file);
+                return m_am->read_binary(file);
+            };
+            auto warn = [](const std::string& ref, const char* error) {
+                logger.warning("Motions '{}': {}", ref, error);
+            };
+
+            tavros::sandbox::ogf::animated_model loaded;
+            const char*                          error = loaded.load_from_memory(data.data(), data.size_bytes(), read_omf, warn);
+            if (error) {
+                logger.error("Model '{}': {}", path, error);
+            }
+            if (loaded.source().meshes.empty()) {
+                return false; // not a model, keep the current one
+            }
+
+            // The checkboxes keep their state
+            loaded.show_skeleton = m_anim.show_skeleton;
+            loaded.playing = m_anim.playing;
+            loaded.loop = m_anim.loop;
+            loaded.speed = m_anim.speed;
+            m_anim = std::move(loaded);
+
+            logger.info("Model '{}': {} motions", path, m_anim.motions().size());
+            focus_model();
+
+        } catch (...) {
+            logger.error("Model '{}': file not found or empty", path);
+            return false;
+        }
+        return true;
+    }
+
+    void select_default_motion()
+    {
+        const auto& motions = m_anim.motions();
+        if (motions.empty()) {
+            return;
+        }
+        int start = 0;
+        for (int i = 0; i < static_cast<int>(motions.size()); ++i) {
+            if (motions[i].name.find("idle") != std::string::npos) {
+                start = i;
+                break;
+            }
+        }
+        m_anim.select_motion(start);
+    }
+
+    /// Orbits the camera around the center of the model
+    void focus_model()
+    {
+        const auto& m = m_anim.source();
+        if (m.meshes.empty()) {
+            return;
+        }
+        const auto  center = (m.min + m.max) * 0.5f;
+        const auto  half = (m.max - m.min) * 0.5f;
+        const float radius = std::sqrt(half.x * half.x + half.y * half.y + half.z * half.z);
+
+        m_free_cam.set_pivot(center);
+        m_free_cam.set_orbit_dist(std::max(radius * 3.0f, 0.5f));
+    }
+
+    void draw_model()
+    {
+        const tavros::math::color32 color(180, 180, 185, 255);
+
+        m_dbg_renderer.set_depth_test(tavros::renderer::debug_depth_test_mode::depth_write);
+
+        const auto& meshes = m_anim.source().meshes;
+        for (size_t m = 0; m < meshes.size(); ++m) {
+            const auto& indices = meshes[m].indices;
+            const auto& vertices = m_anim.skinned_vertices(m);
+            for (size_t i = 0; i + 2 < indices.size(); i += 3) {
+                const auto& a = vertices[indices[i]];
+                const auto& b = vertices[indices[i + 1]];
+                const auto& c = vertices[indices[i + 2]];
+                m_dbg_renderer.triangle(a.position, a.normal, b.position, b.normal, c.position, c.normal, color);
+            }
+        }
+
+        m_dbg_renderer.set_depth_test(tavros::renderer::debug_depth_test_mode::none);
+        m_anim.draw_skeleton([this](const tavros::math::vec3& a, const tavros::math::vec3& b) {
+            m_dbg_renderer.line(a, b, tavros::math::color32(255, 220, 60, 255));
+        });
+        m_dbg_renderer.set_depth_test(tavros::renderer::debug_depth_test_mode::depth_test);
+    }
     // ==================================================================
     // Init helpers
     // ==================================================================
@@ -1764,14 +1774,11 @@ private:
 
         m_sky_textures.push_back(rm->load_texture("tex.cloudy_sky"));
         m_sky_textures.push_back(rm->load_texture("tex.test"));
+        m_sky_textures.push_back(rm->load_texture("tex.cloudy_sunset_sky"));
+        m_sky_textures.push_back(rm->load_texture("tex.pure_sunset_sky"));
 
         m_ui_texture = rm->load_texture("tex.ui_actor_portrets");
         m_ui_texture2 = rm->load_texture("tex.ui_pda2_noice");
-
-        rm->set_material_load_params({}, 1, rhi::pixel_format::depth32f);
-        m_skybox_pipeline = rm->load_material("mt.skybox");
-        m_world_grid_pipeline = rm->load_material("mt.world_grid");
-        rm->set_material_load_params({}, 1, rhi::pixel_format::none);
     }
 
     // ------------------------------------------------------------------------ ui
@@ -1780,10 +1787,12 @@ private:
     {
         m_ui = tavros::core::make_unique<tavros::ui::ui_root>(m_renderer);
         m_ui->set_scale(scale());
+        m_ui->set_unprocessed_event_listener([&](const tavros::input::event_args& e) {
+            m_input_manager.process_event(e);
+        });
 
         // Root only holds the two overlays: the menu on the left, the HUD on the right
-        m_ui->root().add_child(&m_menu_panel);
-        m_ui->root().add_child(&m_hud_panel);
+        m_ui->root().add_child(&m_menu_panel, &m_hud_panel);
 
         init_menu();
         init_hud();
@@ -1795,25 +1804,27 @@ private:
     {
         using namespace tavros::ui;
 
-        m_menu_panel.set_horizontal_alignment(h_alignment::left);
-        m_menu_panel.set_vertical_alignment(v_alignment::top);
+        m_menu_panel.set_horizontal_alignment(alignment::start);
+        m_menu_panel.set_vertical_alignment(alignment::start);
         m_menu_panel.set_margin(12.0f);
         m_menu_panel.set_padding(18.0f);
-        m_menu_panel.set_layouter(tavros::core::make_unique<linear_layouter>());
 
         // The order of the groups is the order on the screen
         init_menu_header();
         init_menu_options();
+        init_menu_animation();
         init_menu_image_modes();
         init_menu_style_selector();
         init_menu_image();
         init_menu_actions();
         init_menu_text_editor();
+        init_menu_model_path();
 
-        m_menu_panel.add_child(
-            &m_label1, &m_label2, &m_separator,
-            &m_checkbox1, &m_checkbox2, &m_checkbox3, &m_separator2,
-            &m_radio_button1, &m_radio_button2, &m_radio_button3, &m_radio_button4, &m_radio_button5,
+        m_menu_panel.content().set_layouter(tavros::core::make_unique<linear_layouter>());
+        m_menu_panel.content().add_child(
+            &m_progress, &m_label1, &m_label2, &m_separator,
+            &m_checkbox_show_hud, &m_checkbox_show_wireframe, &m_checkbox_show_skybox, &m_checkbox_show_debug_items, &m_checkbox_show_model, &m_input_model_path, &m_btn_load_model, &m_label_model_status, &m_checkbox_show_skeleton, &m_checkbox_anim_play, &m_checkbox_anim_loop, &m_label_anim, &m_btn_anim_prev, &m_btn_anim_next, &m_separator2,
+            &m_radio_button_grid_plane_xy, &m_radio_button_grid_plane_yz, &m_radio_button_grid_plane_zx,
             &m_semantic_accent_group, &m_separator3,
             &m_image_view,
             &m_button1, &m_btn_reset_cam, &m_btn_next_sky, &m_btn_copy, &m_btn_paste, &m_btn_clear,
@@ -1843,31 +1854,115 @@ private:
             logger.debug("{} is toggled to {}", cb.name(), cb.is_checked());
         };
 
-        m_checkbox1.set_text("Show metrics panel");
-        m_checkbox1.set_name("cb_metrics");
-        m_checkbox1.set_checked(true);
-        m_checkbox1.set_on_toggled([this](tavros::ui::checkbox& cb) {
+        m_checkbox_show_hud.set_text("Show metrics panel");
+        m_checkbox_show_hud.set_name("cb_metrics");
+        m_checkbox_show_hud.set_checked(true);
+        m_checkbox_show_hud.set_on_toggled([this](tavros::ui::checkbox& cb) {
             logger.debug("Metrics panel: {}", cb.is_checked() ? "shown" : "hidden");
             m_hud_panel.set_visible(cb.is_checked());
         });
 
-        m_checkbox2.set_text("Checkbox 2");
-        m_checkbox2.set_on_toggled(checkbox_toggled);
-
-        m_checkbox3.set_text("Checkbox 3");
-        m_checkbox3.set_on_toggled(checkbox_toggled);
+        m_checkbox_show_wireframe.set_text("Show wireframe");
+        m_checkbox_show_wireframe.set_on_toggled(checkbox_toggled);
+        m_checkbox_show_wireframe.set_checked(true);
+        m_checkbox_show_skybox.set_text("Show skybox");
+        m_checkbox_show_skybox.set_on_toggled(checkbox_toggled);
+        m_checkbox_show_skybox.set_checked(true);
+        m_checkbox_show_debug_items.set_text("Show debug items");
+        m_checkbox_show_debug_items.set_on_toggled(checkbox_toggled);
+        m_checkbox_show_debug_items.set_checked(true);
+        m_checkbox_show_model.set_text("Show OGF model");
+        m_checkbox_show_model.set_on_toggled(checkbox_toggled);
+        m_checkbox_show_model.set_checked(true);
     }
 
     // One of the image display modes
     void init_menu_image_modes()
     {
-        m_radio_button1.set_text("Image: scale");
-        m_radio_button2.set_text("Image: fit");
-        m_radio_button3.set_text("Image: fill");
-        m_radio_button4.set_text("Image: rainbow tint");
-        m_radio_button5.set_text("Image: fill (again)");
+        m_radio_button_grid_plane_xy.set_text("Draw XY plane grid");
+        m_radio_button_grid_plane_xy.set_checked(true);
+        m_radio_button_grid_plane_yz.set_text("Draw YZ plane grid");
+        m_radio_button_grid_plane_zx.set_text("Draw ZX plane grid");
 
         // radio buttons: keep your existing radio_button_checked lambda + set_on_checked / set_name
+    }
+
+    void init_menu_animation()
+    {
+        auto setup = [](tavros::ui::checkbox& cb, const char* text, bool& flag) {
+            cb.set_text(text);
+            cb.set_checked(flag);
+            cb.set_on_toggled([&flag](tavros::ui::checkbox& c) { flag = c.is_checked(); });
+        };
+        setup(m_checkbox_show_skeleton, "Show skeleton", m_anim.show_skeleton);
+        setup(m_checkbox_anim_play, "Play animation", m_anim.playing);
+        setup(m_checkbox_anim_loop, "Loop animation", m_anim.loop);
+
+        m_btn_anim_prev.label().set_text("Previous animation");
+        m_btn_anim_prev.set_on_click([this](tavros::ui::button&) { step_animation(-1); });
+        m_btn_anim_next.label().set_text("Next animation");
+        m_btn_anim_next.set_on_click([this](tavros::ui::button&) { step_animation(1); });
+
+        // Start with the first "idle" motion, or just the first one
+        select_default_motion();
+
+        // m_label_anim.set_font_size(12.0f);
+        update_anim_label();
+    }
+
+    void init_menu_model_path()
+    {
+        m_input_model_path.set_columns(40);
+        m_input_model_path.set_text("meshes/stalker_dolg_4.ogf");
+        m_input_model_path.set_horizontal_alignment(tavros::ui::alignment::stretch);
+
+        m_btn_load_model.label().set_text("Load model");
+        m_btn_load_model.set_on_click([this](tavros::ui::button&) { load_model_from_input(); });
+
+        m_label_model_status.set_font_size(12.0f);
+        m_label_model_status.set_text("Path is relative to the assets folder");
+    }
+
+    void load_model_from_input()
+    {
+        std::string path(std::string_view(m_input_model_path.text()));
+
+        // Trim spaces, quotes and line breaks left after pasting
+        const char* junk = " \t\r\n\"";
+        path.erase(0, path.find_first_not_of(junk));
+        path.erase(path.find_last_not_of(junk) + 1);
+        std::replace(path.begin(), path.end(), '\\', '/');
+
+        if (!path.ends_with(".ogf")) {
+            m_label_model_status.set_text("Path must end with .ogf");
+            return;
+        }
+        if (!load_model(path)) {
+            m_label_model_status.set_text("Failed to load, see log");
+            return;
+        }
+        select_default_motion();
+        update_anim_label();
+        m_label_model_status.set_text("Loaded");
+    }
+
+    void step_animation(int step)
+    {
+        // -1 is the bind pose
+        const int count = static_cast<int>(m_anim.motions().size()) + 1;
+        m_anim.select_motion((m_anim.current_index() + 1 + step + count) % count - 1);
+        update_anim_label();
+    }
+
+    void update_anim_label()
+    {
+        const int                 index = m_anim.current_index();
+        const char*               name = m_anim.motions().empty() ? "no motions, see log"
+                                       : index < 0                ? "bind pose"
+                                                                  : m_anim.motions()[index].name.c_str();
+        tavros::core::long_string text;
+        text.fprint("Anim: {}", name);
+        m_label_anim.set_text(text);
     }
 
     // The accent and the semantic of the whole menu. This is the painter demo
@@ -1878,12 +1973,17 @@ private:
         auto bind_accent = [this](radio_button& rb, const char* text, accent_type a) {
             rb.set_text(text);
             rb.set_on_checked([this, a](const auto&) { m_menu_panel.set_accent(a); });
-            rb.set_vertical_alignment(tavros::ui::v_alignment::stretch);
+            rb.set_horizontal_alignment(tavros::ui::alignment::stretch);
         };
         auto bind_semantic = [this](radio_button& rb, const char* text, semantic_type s) {
             rb.set_text(text);
             rb.set_on_checked([this, s](const auto&) { m_menu_panel.set_semantic(s); });
-            rb.set_vertical_alignment(tavros::ui::v_alignment::stretch);
+            rb.set_horizontal_alignment(tavros::ui::alignment::stretch);
+        };
+        auto bind_msaa = [this](radio_button& rb, const char* text, int32 msaa) {
+            rb.set_text(text);
+            rb.set_on_checked([this, msaa](const auto&) { m_msaa = msaa; logger.debug("MSAA changed to {}", msaa); });
+            rb.set_horizontal_alignment(tavros::ui::alignment::stretch);
         };
 
         bind_accent(m_radio_accent_primary, "primary", accent_type::primary);
@@ -1895,6 +1995,13 @@ private:
         bind_semantic(m_radio_semantic_warning, "warning", semantic_type::warning);
         bind_semantic(m_radio_semantic_danger, "danger", semantic_type::danger);
 
+        bind_msaa(m_radio_msaa_1, "MSAAx1", 1);
+        bind_msaa(m_radio_msaa_2, "MSAAx2", 2);
+        bind_msaa(m_radio_msaa_4, "MSAAx4", 4);
+        bind_msaa(m_radio_msaa_8, "MSAAx8", 8);
+        bind_msaa(m_radio_msaa_16, "MSAAx16", 16);
+        bind_msaa(m_radio_msaa_32, "MSAAx32", 32);
+
         // The initial values: the menu and the selection must agree
         m_radio_accent_secondary.set_checked(true);
         m_radio_semantic_neutral.set_checked(true);
@@ -1903,13 +2010,17 @@ private:
 
         m_accent_panel.add_child(&m_radio_accent_primary, &m_radio_accent_secondary, &m_radio_accent_ghost);
         m_accent_panel.set_layouter(tavros::core::make_unique<linear_layouter>(orientation_axis::vertical));
-        m_accent_panel.set_vertical_alignment(tavros::ui::v_alignment::stretch);
+        m_accent_panel.set_vertical_alignment(tavros::ui::alignment::stretch);
 
         m_semantic_panel.add_child(&m_radio_semantic_neutral, &m_radio_semantic_success, &m_radio_semantic_warning, &m_radio_semantic_danger);
         m_semantic_panel.set_layouter(tavros::core::make_unique<linear_layouter>(orientation_axis::vertical));
-        m_semantic_panel.set_vertical_alignment(tavros::ui::v_alignment::stretch);
+        m_semantic_panel.set_vertical_alignment(tavros::ui::alignment::stretch);
 
-        m_semantic_accent_group.add_child(&m_accent_panel, &m_semantic_panel);
+        m_msaa_panel.add_child(&m_radio_msaa_1, &m_radio_msaa_2, &m_radio_msaa_4, &m_radio_msaa_8, &m_radio_msaa_16, &m_radio_msaa_32);
+        m_msaa_panel.set_layouter(tavros::core::make_unique<linear_layouter>(orientation_axis::vertical));
+        m_msaa_panel.set_vertical_alignment(tavros::ui::alignment::stretch);
+
+        m_semantic_accent_group.add_child(&m_accent_panel, &m_semantic_panel, &m_msaa_panel);
         m_semantic_accent_group.set_layouter(tavros::core::make_unique<linear_layouter>(orientation_axis::horizontal));
 
         // The selector itself keeps a fixed look, otherwise it changes together with what it controls
@@ -1954,6 +2065,7 @@ private:
         m_text_input1.set_columns(60);
         m_text_input1.set_rows(8);
         m_text_input1.set_text(tavros::renderer::dbg::generate_lorem_ipsum(100));
+        m_text_input1.set_font_family("HomeVideo.ttf");
 
         m_btn_copy.label().set_text("Copy text to clipboard");
         m_btn_copy.set_on_click([this](tavros::ui::button&) {
@@ -1993,11 +2105,12 @@ private:
         const auto y_color = color32(140, 200, 70, 255);
         const auto z_color = color32(90, 170, 240, 255);
 
-        m_hud_panel.set_horizontal_alignment(h_alignment::right);
-        m_hud_panel.set_vertical_alignment(v_alignment::top);
+        m_hud_panel.set_horizontal_alignment(alignment::end);
+        m_hud_panel.set_vertical_alignment(alignment::start);
         m_hud_panel.set_margin(12.0f);
         m_hud_panel.set_padding(14.0f);
         m_hud_panel.set_layouter(tavros::core::make_unique<linear_layouter>());
+        // m_hud_panel.set_surface_role(tavros::ui::surface_role::overlay);
 
         // Only the width is fixed (columns), so the row does not jitter when the numbers change
         auto setup = [](label& l, float font_size) {
@@ -2102,15 +2215,15 @@ private:
         m_hud_cam_z.set_text(t);
 
         // Ping-pong: fills up, then drains, one full cycle takes k_period seconds
-        constexpr float k_progress_period_sec = 40.0f;
+        constexpr float k_progress_period_sec = 10.0f;
 
         m_progress_time = std::fmod(m_progress_time + delta_time_sec, k_progress_period_sec);
 
         const float phase = m_progress_time / k_progress_period_sec; // 0..1
         const float tri = 1.0f - std::abs(2.0f * phase - 1.0f);      // 0 -> 1 -> 0
 
-        // m_progress.set_range(0.0f, 1.0f);                            // can be moved to init, it is cheap but not needed every frame
-        // m_progress.set_value(tri);
+        m_progress.set_range(0.0f, 1.0f);                            // can be moved to init, it is cheap but not needed every frame
+        m_progress.set_value(tri);
     }
 
     void init_graphics()
@@ -2119,49 +2232,13 @@ private:
 
         init_renderer();
         init_resources();
+        load_model("meshes/stalker_bandit_3_mask.ogf");
         init_ui();
     }
 
     // ==================================================================
     // Per-frame helpers
     // ==================================================================
-
-    void process_input(tavros::input::event_args_queue_view events, std::chrono::microseconds time_us)
-    {
-        ZoneScopedNC("InputProcessEvents", 0x9C27B0);
-        m_input_manager.begin_frame(tavros::system::application::instance().highp_time_us());
-        m_input_manager.process_events(events);
-        handle_window_resize();
-
-        float delta_time_sec = static_cast<float>(time_us.count()) / 1'000'000.0f;
-        if (m_input_manager.is_mouse_button_held(tavros::input::mouse_button::middle)) {
-            m_cam_animator.stop();
-        }
-        m_cam_animator.update(delta_time_sec); // dt в секундах
-        m_free_cam.update(m_input_manager, time_us);
-
-
-        if (m_input_manager.is_key_just_pressed(tavros::input::keyboard_key::k_equal)) {
-            m_sky_index += 1;
-            if (m_sky_index >= m_sky_textures.size()) {
-                m_sky_index = 0;
-            }
-        }
-
-        if (m_input_manager.is_key_just_pressed(tavros::input::keyboard_key::k_minus)) {
-            m_sky_index -= 1;
-            if (m_sky_index < 0) {
-                m_sky_index = m_sky_textures.size() - 1;
-            }
-        }
-
-        if (m_input_manager.is_key_just_pressed(tavros::input::keyboard_key::k_pagedown)) {
-            m_smp_index += 1;
-            if (m_smp_index >= static_cast<int32>(tavros::renderer::sampler_preset::count)) {
-                m_smp_index = 0;
-            }
-        }
-    }
 
     void handle_window_resize()
     {
@@ -2179,60 +2256,6 @@ private:
         const float near = 0.1f;
         const float far = 5000.0f;
         m_free_cam.set_perspective(fov_y, static_cast<float>(sz.width) / static_cast<float>(sz.height), near, far);
-    }
-
-    void draw_world_grid(rhi::command_queue& cbuf, uint32 plane = 0)
-    {
-        using namespace tavros;
-
-        struct shader_data
-        {
-            uint32 minor_color = 0;
-            uint32 major_color = 0;
-            uint32 axis_u_color = 0;
-            uint32 axis_v_color = 0;
-            float  minor_line_width = 0.0f;
-            float  major_line_width = 0.0f;
-            float  axis_line_width = 0.0f;
-            float  minor_grid_step = 0.0f;
-            float  major_grid_step = 0.0f;
-            uint32 flags = 0; // flags & 0x3 == (0 - plane XY; 1 - plane YZ; 2 - plane ZX)
-        };
-
-        uint32 u_color = 0;
-        uint32 v_color = 0;
-
-        constexpr auto x_axis_color = math::vec4(0.6549f, 0.2196f, 0.3255f, 1.0f);
-        constexpr auto y_axis_color = math::vec4(0.4196f, 0.5569f, 0.1373f, 1.0f);
-        constexpr auto z_axis_color = math::vec4(0.2314f, 0.5137f, 0.7412f, 1.0f);
-
-        auto plane_id = plane & 0x3;
-        if (plane_id == 0) { // XY plane
-            u_color = math::color32(x_axis_color).packed;
-            v_color = math::color32(y_axis_color).packed;
-        } else if (plane_id == 1) { // YZ plane
-            u_color = math::color32(y_axis_color).packed;
-            v_color = math::color32(z_axis_color).packed;
-        } else if (plane_id == 2) { // ZX plane
-            u_color = math::color32(z_axis_color).packed;
-            v_color = math::color32(x_axis_color).packed;
-        }
-        // TODO
-        shader_data sd;
-        sd.minor_color = math::color32(75, 75, 75, 76).packed;
-        sd.major_color = math::color32(100, 100, 100, 76).packed;
-        sd.axis_u_color = u_color;
-        sd.axis_v_color = v_color;
-        sd.minor_line_width = 1.0f;
-        sd.major_line_width = 3.0f;
-        sd.axis_line_width = 5.0f;
-        sd.minor_grid_step = 10.0f;
-        sd.major_grid_step = 100.0f;
-        sd.flags = plane_id;
-
-        cbuf.bind_pipeline(m_world_grid_pipeline->gpu_pipeline());
-        cbuf.push_constant(sd);
-        cbuf.draw(4);
     }
 
 
@@ -2254,10 +2277,16 @@ private:
     tavros::renderer::texture_ref m_ui_texture;
     tavros::renderer::texture_ref m_ui_texture2;
 
-    tavros::renderer::material_ref m_world_grid_pipeline;
-    tavros::renderer::material_ref m_skybox_pipeline;
-
     tavros::core::shared_ptr<tavros::renderer::ui_renderer> m_uir;
+
+    tavros::sandbox::ogf::animated_model m_anim;
+
+    tavros::ui::checkbox m_checkbox_show_skeleton;
+    tavros::ui::checkbox m_checkbox_anim_play;
+    tavros::ui::checkbox m_checkbox_anim_loop;
+    tavros::ui::button   m_btn_anim_prev;
+    tavros::ui::button   m_btn_anim_next;
+    tavros::ui::label    m_label_anim;
 
     // -- Input --
     tavros::input::input_manager m_input_manager;
@@ -2268,13 +2297,14 @@ private:
     tavros::core::unique_ptr<tavros::ui::ui_root> m_ui;
 
     // -- UI: containers --
-    tavros::ui::panel     m_menu_panel;
-    tavros::ui::panel     m_accent_panel;
-    tavros::ui::panel     m_semantic_panel;
-    tavros::ui::widget    m_semantic_accent_group;
-    tavros::ui::separator m_separator;
-    tavros::ui::separator m_separator2;
-    tavros::ui::separator m_separator3;
+    tavros::ui::scroll_view m_menu_panel;
+    tavros::ui::panel       m_accent_panel;
+    tavros::ui::panel       m_semantic_panel;
+    tavros::ui::panel       m_msaa_panel;
+    tavros::ui::widget      m_semantic_accent_group;
+    tavros::ui::separator   m_separator;
+    tavros::ui::separator   m_separator2;
+    tavros::ui::separator   m_separator3;
 
     tavros::ui::button       m_btn_reset_cam;
     tavros::ui::button       m_button1;
@@ -2282,11 +2312,9 @@ private:
     tavros::ui::button       m_btn_copy;
     tavros::ui::button       m_btn_paste;
     tavros::ui::button       m_btn_clear;
-    tavros::ui::radio_button m_radio_button1;
-    tavros::ui::radio_button m_radio_button2;
-    tavros::ui::radio_button m_radio_button3;
-    tavros::ui::radio_button m_radio_button4;
-    tavros::ui::radio_button m_radio_button5;
+    tavros::ui::radio_button m_radio_button_grid_plane_xy;
+    tavros::ui::radio_button m_radio_button_grid_plane_yz;
+    tavros::ui::radio_button m_radio_button_grid_plane_zx;
     tavros::ui::radio_button m_radio_accent_primary;
     tavros::ui::radio_button m_radio_accent_secondary;
     tavros::ui::radio_button m_radio_accent_ghost;
@@ -2294,26 +2322,37 @@ private:
     tavros::ui::radio_button m_radio_semantic_success;
     tavros::ui::radio_button m_radio_semantic_warning;
     tavros::ui::radio_button m_radio_semantic_danger;
-    tavros::ui::checkbox     m_checkbox1;
-    tavros::ui::checkbox     m_checkbox2;
-    tavros::ui::checkbox     m_checkbox3;
+    tavros::ui::radio_button m_radio_msaa_1;
+    tavros::ui::radio_button m_radio_msaa_2;
+    tavros::ui::radio_button m_radio_msaa_4;
+    tavros::ui::radio_button m_radio_msaa_8;
+    tavros::ui::radio_button m_radio_msaa_16;
+    tavros::ui::radio_button m_radio_msaa_32;
+    tavros::ui::checkbox     m_checkbox_show_hud;
+    tavros::ui::checkbox     m_checkbox_show_wireframe;
+    tavros::ui::checkbox     m_checkbox_show_skybox;
+    tavros::ui::checkbox     m_checkbox_show_debug_items;
+    tavros::ui::checkbox     m_checkbox_show_model;
     tavros::ui::text_input   m_text_input1;
     tavros::ui::image_view   m_image_view;
+    tavros::ui::text_field   m_input_model_path;
+    tavros::ui::button       m_btn_load_model;
+    tavros::ui::label        m_label_model_status;
 
     // -- UI: metrics HUD --
-    tavros::ui::panel     m_hud_panel;
-    tavros::ui::label     m_hud_title;
-    tavros::ui::label     m_label1;
-    tavros::ui::label     m_label2;
-    tavros::ui::separator m_hud_sep1;
-    tavros::ui::separator m_hud_sep2;
-    tavros::ui::label     m_hud_fps;
-    tavros::ui::label     m_hud_frame_time;
-    tavros::ui::label     m_hud_frame_no;
-    tavros::ui::label     m_hud_mouse;
-    tavros::ui::panel     m_hud_row_fps;  // FPS + frame time
-    tavros::ui::panel     m_hud_row_info; // frame number + mouse + camera XYZ
-    // tavros::ui::progress_bar m_progress;
+    tavros::ui::panel        m_hud_panel;
+    tavros::ui::label        m_hud_title;
+    tavros::ui::label        m_label1;
+    tavros::ui::label        m_label2;
+    tavros::ui::separator    m_hud_sep1;
+    tavros::ui::separator    m_hud_sep2;
+    tavros::ui::label        m_hud_fps;
+    tavros::ui::label        m_hud_frame_time;
+    tavros::ui::label        m_hud_frame_no;
+    tavros::ui::label        m_hud_mouse;
+    tavros::ui::widget       m_hud_row_fps;  // FPS + frame time
+    tavros::ui::widget       m_hud_row_info; // frame number + mouse + camera XYZ
+    tavros::ui::progress_bar m_progress;
 
     tavros::ui::label m_hud_cam_x;
     tavros::ui::label m_hud_cam_y;
@@ -2324,6 +2363,7 @@ private:
     uint32 m_fps = 0;
     float  m_frame_ms = 0.0f;
     float  m_progress_time = 0.0f;
+    uint32 m_msaa = 1;
 
     tavros::renderer::dbg::rotation_animator m_cam_animator;
 
@@ -2347,8 +2387,10 @@ int main()
     auto am = tavros::core::make_shared<tavros::assets::asset_manager>();
     am->mount<tavros::assets::filesystem_provider>(TAV_ASSETS_PATH, "");
     am->mount<tavros::assets::filesystem_provider>(TAV_ASSETS_PATH, "file");
+    am->mount<tavros::assets::filesystem_provider>(TAV_ASSETS_PATH "/fonts", "");
     am->mount<tavros::assets::filesystem_provider>(TAV_ASSETS_PATH "/shaders", "");
     am->mount<tavros::assets::filesystem_provider>(TAV_ASSETS_PATH "/shaders", "file");
+    am->mount<tavros::assets::filesystem_provider>("C:/Users/Piotr/Desktop/assets", "");
     am->mount<tavros::assets::filesystem_provider>(TAV_OUTPUT_PATH, "output", false, true);
 
     auto wnd = tavros::core::make_unique<main_window>("TavrosEngine", am);

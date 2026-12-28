@@ -2,7 +2,7 @@
 
 #include <tavros/assets/font/font_atlas.hpp>
 #include <tavros/renderer/render_system.hpp>
-#include <tavros/ui/base.hpp>
+#include <tavros/ui/widgets/base.hpp>
 #include <tavros/ui/visual/painter.hpp>
 
 #include <tavros/ui/visual/debug_overlay.hpp>

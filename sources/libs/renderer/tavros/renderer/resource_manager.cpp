@@ -339,10 +339,8 @@ namespace tavros::renderer
     {
         auto slot = m_tex_reg.make_slot(desc.name());
 
-        if (slot.second) {
-            auto tex = core::make_unique<texture>(m_gdevice, m_upctx, im, desc, m_flip_on_load);
-            m_tex_reg.publish(slot.first, std::move(tex));
-        }
+        auto tex = core::make_unique<texture>(m_gdevice, m_upctx, im, desc, m_flip_on_load);
+        m_tex_reg.publish(slot.first, std::move(tex));
 
         return slot.first;
     }

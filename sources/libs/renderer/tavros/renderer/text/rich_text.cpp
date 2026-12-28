@@ -9,6 +9,7 @@ namespace tavros::renderer
         , m_line_wrap_width(-1.0f)
         , m_text_align(text_align::left)
         , m_line_spacing(1.0f)
+        , m_snap_y(0.0f)
         , m_aabb{}
     {
     }
@@ -115,8 +116,12 @@ namespace tavros::renderer
         return m_dirty;
     }
 
-    geometry::aabb2 rich_text::layout() noexcept
+    geometry::aabb2 rich_text::layout(float snap_y) noexcept
     {
+        if (m_snap_y != snap_y) {
+            m_snap_y = snap_y;
+            m_dirty = true;
+        }
         // The metrics are resolved once after the glyphs are added, not on every call
         if (m_metrics_dirty) {
             text_builder::resolve_metrics(m_glyphs, 0, m_glyphs.size());
@@ -130,7 +135,7 @@ namespace tavros::renderer
             } else {
                 text_line_breaker::break_lines(m_glyphs, m_lines, m_line_wrap_width);
             }
-            m_aabb = text_layouter::layout(m_glyphs, m_lines, m_text_align, m_line_spacing);
+            m_aabb = text_layouter::layout(m_glyphs, m_lines, m_text_align, m_line_spacing, snap_y);
             m_dirty = false;
         }
         return m_aabb;

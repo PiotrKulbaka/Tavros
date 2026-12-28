@@ -6,6 +6,7 @@
 
 layout(PUSH_CONSTANT) uniform PushConstants
 {
+    mat4  transform;
     uint  minor_color;
     uint  major_color;
     uint  axis_u_color;      // color of the first axis  (X for XY/ZX, Y for YZ)
@@ -13,9 +14,8 @@ layout(PUSH_CONSTANT) uniform PushConstants
     float minor_line_width;  // pixels
     float major_line_width;  // pixels
     float axis_line_width;   // pixels
-    float minor_grid_step;   // world units
-    float major_grid_step;   // world units
-    uint  flags;             // bits [1:0] — plane: 0 = XY, 1 = YZ, 2 = ZX
+    float minor_grid_step;   // local units
+    float major_grid_step;   // local units
 } pc;
 
 in vec2  v_uv;
@@ -61,10 +61,10 @@ float angle_fade(vec3 cam_pos, vec3 world_pos, vec3 plane_normal)
 
 float distance_fade(vec3 cam_pos, vec3 world_pos, vec3 plane_normal, float view_space_depth)
 {
-    // Lateral distance — project fragment-to-camera vector onto the plane
-    vec3  to_frag = world_pos - cam_pos;
-    float lateral = length(to_frag - plane_normal * dot(to_frag, plane_normal));
-    float cam_height = abs(dot(cam_pos, plane_normal));
+    vec3  to_frag    = world_pos - cam_pos;
+    float height     = dot(to_frag, plane_normal);
+    float lateral    = length(to_frag - plane_normal * height);
+    float cam_height = abs(height);
 
     return clamp(
         1.0

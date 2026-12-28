@@ -28,6 +28,7 @@ namespace tavros::ui
 
         math::color32 color_keep(math::color32 color, float amount) noexcept
         {
+            TAV_UNUSED(amount);
             return color;
         }
 
@@ -44,7 +45,6 @@ namespace tavros::ui
 
         struct theme_tones
         {
-
             color_shift surface_hover;
 
             color_shift surface_press;
@@ -66,7 +66,6 @@ namespace tavros::ui
         // Base colors used to generate the complete UI style table.
         struct theme_palette
         {
-
             math::color32 window;
             math::color32 container_bg;
             math::color32 container_border;
@@ -76,6 +75,7 @@ namespace tavros::ui
             math::color32 field_border;
             math::color32 overlay_bg;
             math::color32 overlay_border;
+            math::color32 fill_bg;
 
             math::color32 text;
             math::color32 text_strong;
@@ -398,7 +398,7 @@ namespace tavros::ui
 
             theme.rebake();
         }
-    }
+    } // namespace
 
     core::unique_ptr<ui_theme> make_default_dark_ui_theme()
     {
@@ -413,6 +413,7 @@ namespace tavros::ui
         p.field_border = make_color("#2A2E35");
         p.overlay_bg = make_color("#1C1F25");
         p.overlay_border = make_color("#3A404B");
+        p.fill_bg = make_color("#20C9B0");
 
         p.text = make_color("#D3D7DE");
         p.text_strong = make_color("#FFFFFF");
@@ -467,6 +468,7 @@ namespace tavros::ui
         p.field_border = make_color("#C3C8D1");
         p.overlay_bg = make_color("#FFFFFF");
         p.overlay_border = make_color("#AEB5C2");
+        p.fill_bg = make_color("#087F70");
 
         p.text = make_color("#252932");
         p.text_strong = make_color("#05070B");
@@ -521,6 +523,7 @@ namespace tavros::ui
         p.field_border = make_color("#2F261F");
         p.overlay_bg = make_color("#221B15");
         p.overlay_border = make_color("#4A3C2F");
+        p.fill_bg = make_color("#35B995");
 
         p.text = make_color("#DDD3C7");
         p.text_strong = make_color("#FFF7EC");
@@ -575,6 +578,7 @@ namespace tavros::ui
         p.field_border = make_color("#1E2C3D");
         p.overlay_bg = make_color("#14202F");
         p.overlay_border = make_color("#34506E");
+        p.fill_bg = make_color("#36D6B2");
 
         p.text = make_color("#C9D8E8");
         p.text_strong = make_color("#FFFFFF");
@@ -629,6 +633,7 @@ namespace tavros::ui
         p.field_border = make_color("#C9BFAC");
         p.overlay_bg = make_color("#FFFCF5");
         p.overlay_border = make_color("#B8AC94");
+        p.fill_bg = make_color("#287F69");
 
         p.text = make_color("#3A3228");
         p.text_strong = make_color("#1A140D");
@@ -683,6 +688,7 @@ namespace tavros::ui
         p.field_border = make_color("#2B1650");
         p.overlay_bg = make_color("#1A0D30");
         p.overlay_border = make_color("#5A2FA0");
+        p.fill_bg = make_color("#20DDB5");
 
         p.text = make_color("#D8CCF0");
         p.text_strong = make_color("#FFFFFF");
@@ -723,4 +729,4 @@ namespace tavros::ui
         fill_ui_theme(*theme, p, tn);
         return theme;
     }
-}
+} // namespace tavros::ui

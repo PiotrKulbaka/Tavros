@@ -311,7 +311,7 @@ namespace tavros::ui
         r.rect(panel_bounds, radius4(k_border_radius))
             .fill_color(0x60C0C0C0)
             .cut_rect(panel_bounds, radius4(k_border_radius))
-            .shadow(0.0f, 4.0f)
+            .edge(0.0f, 2.0f)
             .draw();
 
         // Background
@@ -326,7 +326,7 @@ namespace tavros::ui
             .draw();
 
         // Text
-        m_ctx->painter().draw_text(*m_ctx, m_text.glyphs(), m_text.lines(), origin, bounds, visual_state());
+        m_ctx->painter().draw_text(*m_ctx, m_text.glyphs(), m_text.lines(), origin, bounds, visual_state_flags::debug_no_shadow);
 
         m_text.clear();
     }

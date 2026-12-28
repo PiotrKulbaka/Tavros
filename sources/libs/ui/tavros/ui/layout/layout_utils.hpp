@@ -1,6 +1,6 @@
 #pragma once
 
-#include <tavros/ui/widget.hpp>
+#include <tavros/ui/widgets/widget.hpp>
 
 #include <algorithm>
 #include <utility>

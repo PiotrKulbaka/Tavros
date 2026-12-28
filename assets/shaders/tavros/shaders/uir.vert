@@ -47,8 +47,8 @@ vec2 get_vertex(const in shape_t s, const in int vertex_id)
         return world_pos;
     }
 
-    vec2 range_bias = unpackHalf2x16(s.range_bias);
-    float margin = range_bias.x + range_bias.y;
+    vec2 offset_softness = unpackHalf2x16(s.offset_softness);
+    float margin = offset_softness.x + offset_softness.y;
 
     vec2 x_dir = (margin > 0.0) ? normalize(s.x_axis) : vec2(0.0);
     vec2 y_dir = (margin > 0.0) ? normalize(s.y_axis) : vec2(0.0);

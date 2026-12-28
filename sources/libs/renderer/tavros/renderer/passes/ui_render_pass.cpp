@@ -29,12 +29,12 @@ namespace tavros::renderer
         struct shape_t
         {
             uint32     flags = 0;
-            uint32     range_bias = 0; //
+            uint32     offset_softness = 0;
             math::vec2 center;
-            math::vec2 half_x;         // x axis half size
-            math::vec2 half_y;         // y axis half size
-            math::vec2 arg0;           // LINE: x - thickness; CIRCLE: x - x_axis radius, y - y_axis radius; RECT: x - radius tl, y - radius tr
-            math::vec2 arg1;           // LINE: x - dash, y - gap; CIRCLE: NONE; RECT: x - radius br, y - radius bl
+            math::vec2 half_x; // x axis half size
+            math::vec2 half_y; // y axis half size
+            math::vec2 arg0;   // LINE: x - thickness; CIRCLE: x - x_axis radius, y - y_axis radius; RECT: x - radius tl, y - radius tr
+            math::vec2 arg1;   // LINE: x - dash, y - gap; CIRCLE: NONE; RECT: x - radius br, y - radius bl
         };
 
         struct sprite_t // 48 bytes
@@ -118,6 +118,8 @@ namespace
         lame_ellipse = 3,
         round_rect = 4,
         sdf = 5,
+        msdf = 6,
+        mtsdf = 7,
     };
 
     enum class gpu_brush_type : uint32
@@ -128,6 +130,7 @@ namespace
         conic = 3,
     };
 
+    constexpr uint32 k_ssaa_flag = 0x100u;
 
     constexpr uint32 u(gpu_shape_type t) noexcept
     {
@@ -223,16 +226,19 @@ namespace
     // tex - fills only for sdf shapes, otherwise ignored
     void build_shape(
         const data_t& d, tavros::core::item_view<tavros::renderer::draw_shape_t> view, cmd_t::shape_t& out,
-        tavros::renderer::rhi::texture_handle& sdf_tex, tavros::renderer::rhi::texture_handle fallback_tex
+        tavros::renderer::rhi::texture_handle& sdf_tex, tavros::renderer::rhi::texture_handle fallback_tex,
+        bool h_ssaa = false
     )
     {
         if (!view.valid()) {
             return; // flags == none
         }
 
+        const uint32 h_ssaa_flag = h_ssaa ? k_ssaa_flag : 0;
+
         const auto& s = d[view];
 
-        out.range_bias = math::pack_half2x16(s.shadow_radius, s.shadow_bias);
+        out.offset_softness = math::pack_half2x16(s.edge_offset, s.edge_softness);
 
         switch (s.type) {
         case tavros::renderer::shape_type::quad: {
@@ -284,7 +290,31 @@ namespace
 
         case tavros::renderer::shape_type::sdf: {
             const auto& f = d[s.sdf_view];
-            out.flags = u(gpu_shape_type::sdf) | sdf_pad_bits(f.sdf_pad_size);
+            out.flags = u(gpu_shape_type::sdf) | sdf_pad_bits(f.sdf_pad_size) | h_ssaa_flag;
+            out.center = f.center;
+            out.half_x = f.half_x;
+            out.half_y = f.half_y;
+            out.arg0 = math::vec2(f.atlas_rect.x, f.atlas_rect.y);
+            out.arg1 = math::vec2(f.atlas_rect.z, f.atlas_rect.w);
+            sdf_tex = f.tex.valid() ? f.tex : fallback_tex;
+            break;
+        }
+
+        case tavros::renderer::shape_type::msdf: {
+            const auto& f = d[s.sdf_view];
+            out.flags = u(gpu_shape_type::msdf) | sdf_pad_bits(f.sdf_pad_size) | h_ssaa_flag;
+            out.center = f.center;
+            out.half_x = f.half_x;
+            out.half_y = f.half_y;
+            out.arg0 = math::vec2(f.atlas_rect.x, f.atlas_rect.y);
+            out.arg1 = math::vec2(f.atlas_rect.z, f.atlas_rect.w);
+            sdf_tex = f.tex.valid() ? f.tex : fallback_tex;
+            break;
+        }
+
+        case tavros::renderer::shape_type::mtsdf: {
+            const auto& f = d[s.sdf_view];
+            out.flags = u(gpu_shape_type::mtsdf) | sdf_pad_bits(f.sdf_pad_size) | h_ssaa_flag;
             out.center = f.center;
             out.half_x = f.half_x;
             out.half_y = f.half_y;
@@ -307,8 +337,8 @@ namespace
 
         build_brush(d, cmd.brush, e.cmd.brush);
         build_pattern(d, cmd.pattern, e.cmd.pattern);
-        build_shape(d, cmd.draw_shape, e.cmd.draw_shape, e.tex.draw_sdf, white_tex);
-        build_shape(d, cmd.cut_shape, e.cmd.cut_shape, e.tex.cut_sdf, white_tex);
+        build_shape(d, cmd.draw_shape, e.cmd.draw_shape, e.tex.draw_sdf, white_tex, cmd.h_ssaa);
+        build_shape(d, cmd.cut_shape, e.cmd.cut_shape, e.tex.cut_sdf, white_tex, cmd.h_ssaa);
 
         e.cmd.sprite.z_index = cmd.z_order;
         e.cmd.scale = cmd.scale;

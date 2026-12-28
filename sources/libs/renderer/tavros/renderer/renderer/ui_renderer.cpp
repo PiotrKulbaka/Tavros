@@ -137,25 +137,25 @@ namespace tavros::renderer
         return *this;
     }
 
-    ui_draw_builder& ui_draw_builder::shadow(float bias, float radius) noexcept
+    ui_draw_builder& ui_draw_builder::edge(float offset, float softness) noexcept
     {
         auto& cur_draw_shape = m_r->m_ui_render_data[m_cur_cmd.draw_shape];
-        cur_draw_shape.shadow_bias = bias;
-        cur_draw_shape.shadow_radius = radius;
+        cur_draw_shape.edge_offset = offset;
+        cur_draw_shape.edge_softness = softness;
 
         return *this;
     }
 
-    ui_draw_builder& ui_draw_builder::cut_shadow(float bias, float radius) noexcept
+    ui_draw_builder& ui_draw_builder::cut_edge(float offset, float softness) noexcept
     {
         auto& cur_cut_shape = m_r->m_ui_render_data[m_cur_cmd.cut_shape];
-        cur_cut_shape.shadow_bias = bias;
-        cur_cut_shape.shadow_radius = radius;
+        cur_cut_shape.edge_offset = offset;
+        cur_cut_shape.edge_softness = softness;
 
         return *this;
     }
 
-    ui_draw_builder& ui_draw_builder::z_order(int32 z) noexcept
+    ui_draw_builder& ui_draw_builder::z_order(int16 z) noexcept
     {
         m_cur_cmd.z_order = z;
 
@@ -178,8 +178,8 @@ namespace tavros::renderer
             draw_shape_t{
                 .type = shape_type::quad,
                 .quad_view = cut_quad_view,
-                .shadow_bias = 0.0f,
-                .shadow_radius = 0.0f
+                .edge_offset = 0.0f,
+                .edge_softness = 0.0f
             }
         );
 
@@ -214,8 +214,8 @@ namespace tavros::renderer
             draw_shape_t{
                 .type = shape_type::line,
                 .line_view = cut_line_view,
-                .shadow_bias = 0.0f,
-                .shadow_radius = 0.0f
+                .edge_offset = 0.0f,
+                .edge_softness = 0.0f
             }
         );
 
@@ -239,8 +239,8 @@ namespace tavros::renderer
             draw_shape_t{
                 .type = shape_type::superellipse,
                 .superellipse_view = cut_superellipse_view,
-                .shadow_bias = 0.0f,
-                .shadow_radius = 0.0f
+                .edge_offset = 0.0f,
+                .edge_softness = 0.0f
             }
         );
 
@@ -274,8 +274,8 @@ namespace tavros::renderer
             draw_shape_t{
                 .type = shape_type::rect,
                 .rect_view = cut_rect_view,
-                .shadow_bias = 0.0f,
-                .shadow_radius = 0.0f
+                .edge_offset = 0.0f,
+                .edge_softness = 0.0f
             }
         );
 
@@ -311,8 +311,8 @@ namespace tavros::renderer
             draw_shape_t{
                 .type = shape_type::sdf,
                 .sdf_view = cut_sdf_view,
-                .shadow_bias = 0.0f,
-                .shadow_radius = 0.0f
+                .edge_offset = 0.0f,
+                .edge_softness = 0.0f
             }
         );
 
@@ -356,6 +356,12 @@ namespace tavros::renderer
         return sprite(obb.center, obb.right, obb.up, tex, sprite_rect);
     }
 
+    ui_draw_builder& ui_draw_builder::h_ssaa() noexcept
+    {
+        m_cur_cmd.h_ssaa = true;
+        return *this;
+    }
+
     void ui_draw_builder::draw()
     {
         TAV_ASSERT(!m_drawn);
@@ -388,8 +394,8 @@ namespace tavros::renderer
             draw_shape_t{
                 .type = shape_type::quad,
                 .quad_view = quad_draw_view,
-                .shadow_bias = 0.0f,
-                .shadow_radius = 0.0f
+                .edge_offset = 0.0f,
+                .edge_softness = 0.0f
             }
         );
 
@@ -425,8 +431,8 @@ namespace tavros::renderer
             draw_shape_t{
                 .type = shape_type::line,
                 .line_view = line_draw_view,
-                .shadow_bias = 0.0f,
-                .shadow_radius = 0.0f
+                .edge_offset = 0.0f,
+                .edge_softness = 0.0f
             }
         );
 
@@ -451,8 +457,8 @@ namespace tavros::renderer
             draw_shape_t{
                 .type = shape_type::superellipse,
                 .superellipse_view = superellipse_draw_view,
-                .shadow_bias = 0.0f,
-                .shadow_radius = 0.0f
+                .edge_offset = 0.0f,
+                .edge_softness = 0.0f
             }
         );
 
@@ -487,8 +493,8 @@ namespace tavros::renderer
             draw_shape_t{
                 .type = shape_type::rect,
                 .rect_view = rect_draw_view,
-                .shadow_bias = 0.0f,
-                .shadow_radius = 0.0f
+                .edge_offset = 0.0f,
+                .edge_softness = 0.0f
             }
         );
 
@@ -525,8 +531,8 @@ namespace tavros::renderer
             draw_shape_t{
                 .type = shape_type::sdf,
                 .sdf_view = sdf_draw_view,
-                .shadow_bias = 0.0f,
-                .shadow_radius = 0.0f
+                .edge_offset = 0.0f,
+                .edge_softness = 0.0f
             }
         );
 
@@ -546,17 +552,16 @@ namespace tavros::renderer
         return sdf(obb.center, obb.right, obb.up, tex, atlas_rect, sdf_pad_size);
     }
 
-    void ui_renderer::push_scissor_rect(geometry::aabb2 sc)
+    ui_renderer::scoped_scissor ui_renderer::push_scissor_rect(geometry::aabb2 sc, bool intersect_with_previous)
     {
-        auto v = m_ui_render_data.add(
-            scissor_rect_t{
-                sc.left,
-                sc.top,
-                sc.right,
-                sc.bottom
-            }
-        );
+        if (intersect_with_previous && !m_scissor_stack.empty()) {
+            sc = m_ui_render_data[m_scissor_stack.back()].intersection(sc);
+        }
+
+        auto v = m_ui_render_data.add(sc);
         m_scissor_stack.push_back(v);
+
+        return scoped_scissor{this};
     }
 
     void ui_renderer::pop_scissor_rect() noexcept

@@ -1,7 +1,7 @@
 #pragma once
 
 #include <tavros/ui/input/events.hpp>
-#include <tavros/ui/widget.hpp>
+#include <tavros/ui/widgets/widget.hpp>
 
 namespace tavros::ui
 {
@@ -71,7 +71,7 @@ namespace tavros::ui
          *       handlers must not destroy it or the parents of the widget being handled.
          *       The handlers must not throw.
          */
-        void process_input_event(widget* root, const input::event_args& e) noexcept;
+        bool process_input_event(widget* root, const input::event_args& e);
 
         /**
          * @brief Sets the widget that receives keyboard input.
@@ -130,16 +130,16 @@ namespace tavros::ui
 
     private:
         /// @brief Handles a button press: moves the focus, bubbles the press, the handler captures the mouse.
-        void mouse_down(widget* root, const mouse_down_event_args& e);
+        bool mouse_down(widget* root, const mouse_down_event_args& e);
 
         /// @brief Updates the hover and delivers the movement.
-        void mouse_move(widget* root, const mouse_move_event_args& e);
+        bool mouse_move(widget* root, const mouse_move_event_args& e);
 
         /// @brief Delivers a button release and, after the last button, a click if it happened.
-        void mouse_up(widget* root, const mouse_up_event_args& e);
+        bool mouse_up(widget* root, const mouse_up_event_args& e);
 
         /// @brief Updates the hover and delivers the wheel.
-        void mouse_wheel(widget* root, const mouse_wheel_event_args& e);
+        bool mouse_wheel(widget* root, const mouse_wheel_event_args& e);
 
         /// @brief The system took the mouse away: cancels the whole press, no releases are expected.
         void mouse_capture_lost(const mouse_capture_lost_event_args& e);
@@ -159,7 +159,7 @@ namespace tavros::ui
          * @param f Callable `bool(widget*)`, returns true if the widget handled the event.
          */
         template<class F>
-        void deliver_mouse(F&& f);
+        bool deliver_mouse(F&& f);
 
         /// @brief Finds the widget to hover, while a button is held only the captured subtree is considered.
         void update_hover(widget* root, math::vec2 pos, event_time_us timestamp);
@@ -203,6 +203,7 @@ namespace tavros::ui
 
         uint32 m_pressed = 0;               ///< Bitmask of currently pressed mouse buttons.
         uint8  m_modifier_keys = 0;         ///< Bitmask of currently pressed modifier keys.
+        bool   m_press_in_ui = false;
 
         math::vec2 m_mouse_pos;
     };

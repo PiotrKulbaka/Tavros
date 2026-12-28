@@ -53,28 +53,30 @@ namespace tavros::ui
         TAV_UNREACHABLE();
     }
 
-    core::string_view to_string(icon_type v) noexcept
+    core::string_view to_string(icon_kind v) noexcept
     {
         switch (v) {
-        case icon_type::check:
+        case icon_kind::none:
+            return "none";
+        case icon_kind::check:
             return "check";
-        case icon_type::dash:
+        case icon_kind::dash:
             return "dash";
-        case icon_type::dot:
+        case icon_kind::dot:
             return "dot";
-        case icon_type::close:
+        case icon_kind::close:
             return "close";
-        case icon_type::plus:
+        case icon_kind::plus:
             return "plus";
-        case icon_type::minus:
+        case icon_kind::minus:
             return "minus";
-        case icon_type::arrow_up:
+        case icon_kind::arrow_up:
             return "arrow_up";
-        case icon_type::arrow_down:
+        case icon_kind::arrow_down:
             return "arrow_down";
-        case icon_type::arrow_left:
+        case icon_kind::arrow_left:
             return "arrow_left";
-        case icon_type::arrow_right:
+        case icon_kind::arrow_right:
             return "arrow_right";
         }
         TAV_UNREACHABLE();

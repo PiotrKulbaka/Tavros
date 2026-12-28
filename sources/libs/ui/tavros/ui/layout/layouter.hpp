@@ -1,9 +1,12 @@
 #pragma once
 
-#include <tavros/ui/base.hpp>
+#include <tavros/ui/widgets/base.hpp>
+#include <tavros/ui/widgets/widget.hpp>
 
 namespace tavros::ui
 {
+
+    class ui_context;
 
     class basic_layouter
     {

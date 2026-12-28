@@ -149,6 +149,8 @@ namespace tavros::renderer
         superellipse,
         rect,
         sdf,
+        msdf,
+        mtsdf,
     };
 
     struct draw_shape_t
@@ -162,17 +164,11 @@ namespace tavros::renderer
             core::item_view<rect_draw_t>         rect_view;
             core::item_view<sdf_draw_t>          sdf_view;
         };
-        float shadow_bias = 0.0f;
-        float shadow_radius = 0.0f;
+        float edge_offset = 0.0f;
+        float edge_softness = 0.0f;
     };
 
-    struct scissor_rect_t
-    {
-        float left = 0.0f;
-        float top = 0.0f;
-        float right = 0.0f;
-        float bottom = 0.0f;
-    };
+    using scissor_rect_t = geometry::aabb2;
 
     struct ui_draw_command_t
     {
@@ -182,7 +178,8 @@ namespace tavros::renderer
         core::item_view<draw_shape_t>   draw_shape;
         core::item_view<draw_shape_t>   cut_shape;
         core::item_view<scissor_rect_t> scissor;
-        int32                           z_order = 0;
+        int16                           z_order = 0;
+        bool                            h_ssaa = false;
         float                           scale = 1.0f;
     };
 
@@ -220,10 +217,11 @@ namespace tavros::renderer
 
         [[nodiscard]] ui_draw_builder& pattern_fill(fill_pattern_type type, math::angle a, float size0, float size1 = 0.0f) noexcept;
 
-        [[nodiscard]] ui_draw_builder& shadow(float bias, float radius) noexcept;
-        [[nodiscard]] ui_draw_builder& cut_shadow(float bias, float radius) noexcept;
+        // Offset [-1.0..1.0]; softness: in pixels
+        [[nodiscard]] ui_draw_builder& edge(float offset, float softness) noexcept;
+        [[nodiscard]] ui_draw_builder& cut_edge(float offset, float softness) noexcept;
 
-        [[nodiscard]] ui_draw_builder& z_order(int32 z) noexcept;
+        [[nodiscard]] ui_draw_builder& z_order(int16 z) noexcept;
 
         [[nodiscard]] ui_draw_builder& cut_quad(math::vec2 center, math::vec2 half_x, math::vec2 half_y) noexcept;
         [[nodiscard]] ui_draw_builder& cut_quad(geometry::aabb2 aabb) noexcept;
@@ -247,6 +245,8 @@ namespace tavros::renderer
         [[nodiscard]] ui_draw_builder& sprite(geometry::aabb2 aabb, rhi::texture_handle tex, math::vec4 sprite_rect) noexcept;
         [[nodiscard]] ui_draw_builder& sprite(geometry::obb2 obb, rhi::texture_handle tex, math::vec4 sprite_rect) noexcept;
 
+        [[nodiscard]] ui_draw_builder& h_ssaa() noexcept;
+
         void draw();
 
     private:
@@ -264,6 +264,47 @@ namespace tavros::renderer
 
     class ui_renderer final : core::noncopyable
     {
+    public:
+        class scoped_scissor : core::noncopyable
+        {
+        public:
+            scoped_scissor(ui_renderer* r) noexcept
+                : m_r(r)
+            {
+                TAV_ASSERT(m_r);
+            }
+
+            scoped_scissor(scoped_scissor&& other) noexcept
+                : m_r(std::exchange(other.m_r, nullptr))
+            {
+            }
+
+            scoped_scissor& operator=(scoped_scissor&& other) noexcept
+            {
+                if (this != &other) {
+                    reset();
+                    m_r = std::exchange(other.m_r, nullptr);
+                }
+                return *this;
+            }
+
+            ~scoped_scissor() noexcept
+            {
+                reset();
+            }
+
+            void reset() noexcept
+            {
+                if (m_r) {
+                    m_r->pop_scissor_rect();
+                    m_r = nullptr;
+                }
+            }
+
+        private:
+            ui_renderer* m_r = nullptr;
+        };
+
     public:
         ui_renderer() = default;
         ~ui_renderer() noexcept = default;
@@ -286,14 +327,16 @@ namespace tavros::renderer
         [[nodiscard]] ui_draw_builder sdf(geometry::aabb2 aabb, rhi::texture_handle tex, math::vec4 atlas_rect, float sdf_pad_size = 1.0f) noexcept;
         [[nodiscard]] ui_draw_builder sdf(geometry::obb2 obb, rhi::texture_handle tex, math::vec4 atlas_rect, float sdf_pad_size = 1.0f) noexcept;
 
-        void push_scissor_rect(geometry::aabb2 sc);
-        void pop_scissor_rect() noexcept;
+        [[nodiscard]] scoped_scissor push_scissor_rect(geometry::aabb2 sc, bool intersect_with_previous = true);
 
         void  set_scale(float scale) noexcept;
         float scale() const noexcept;
         float pixel_size() const noexcept;
 
         [[nodiscard]] ui_render_data_t take() noexcept;
+
+    private:
+        void pop_scissor_rect() noexcept;
 
     private:
         friend class ui_draw_builder;

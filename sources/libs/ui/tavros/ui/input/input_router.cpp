@@ -27,22 +27,36 @@ namespace tavros::ui
             return v && (v == subtree || v->is_child_of(subtree));
         }
 
-        /// The topmost visible widget under the point that accepts the pointer.
-        /// A widget that does not accept it is transparent for the mouse, but its children are still checked.
-        /// hit_test() cuts the whole subtree: the children are clipped by the bounds of the parent.
-        widget* find_view_in_pos(widget* v, math::vec2 pos) noexcept
+        /// The topmost visible widget under the point that satisfies the predicate.
+        /// Other widgets are transparent for the mouse, but their children are still checked.
+        template<class Pred>
+        widget* find_in_pos(widget* v, math::vec2 pos, const Pred& accepts) noexcept
         {
             if (!v || !v->is_visible() || !v->hit_test(pos)) {
                 return nullptr;
             }
 
-            widget* found = v->supports(widget_capability::pointer) ? v : nullptr;
+            widget* found = accepts(*v) ? v : nullptr;
+
+            // The children are clipped by the content box, the same as in drawing
+            if (!v->content_box().contains_point(pos)) {
+                return found;
+            }
+
             for (widget* child = v->first_child(); child; child = child->next()) {
-                if (widget* hit = find_view_in_pos(child, pos)) {
-                    found = hit; // the next child is drawn above
+                if (widget* hit = find_in_pos(child, pos, accepts)) {
+                    found = hit;
                 }
             }
             return found;
+        }
+
+        /// The topmost widget under the point that accepts the pointer
+        widget* find_view_in_pos(widget* v, math::vec2 pos) noexcept
+        {
+            return find_in_pos(v, pos, [](const widget& w) {
+                return w.supports(widget_capability::pointer);
+            });
         }
 
         /// The nearest focusable widget: the widget itself or one of its parents
@@ -108,23 +122,19 @@ namespace tavros::ui
             }
             return mouse_button::none;
         }
-
     } // namespace
 
     template<class F>
-    void input_router::deliver_mouse(F&& f)
+    bool input_router::deliver_mouse(F&& f)
     {
         // While a button is held only the captured widget receives the events
         if (m_pressed != 0) {
-            if (m_captured) {
-                f(m_captured);
-            }
-            return;
+            return m_captured && f(m_captured);
         }
-        bubble(m_hovered, f);
+        return bubble(m_hovered, f) != nullptr;
     }
 
-    void input_router::process_input_event(widget* root, const input::event_args& e) noexcept
+    bool input_router::process_input_event(widget* root, const input::event_args& e)
     {
         const auto timestamp = event_time_us(static_cast<event_time_us::rep>(e.time_us));
 
@@ -147,29 +157,26 @@ namespace tavros::ui
 
         case input::event_type::mouse_down:
             m_mouse_pos = e.vec;
-            mouse_down(root, mouse_down_event_args{.timestamp = timestamp, .button = to_ui_mouse_button(e.button), .modifiers = modifiers(), .pos = e.vec});
-            break;
+            return mouse_down(root, mouse_down_event_args{.timestamp = timestamp, .button = to_ui_mouse_button(e.button), .modifiers = modifiers(), .pos = e.vec});
 
         case input::event_type::mouse_move:
             m_mouse_pos = e.vec;
-            mouse_move(root, mouse_move_event_args{.timestamp = timestamp, .modifiers = modifiers(), .pos = e.vec});
-            break;
+            return mouse_move(root, mouse_move_event_args{.timestamp = timestamp, .modifiers = modifiers(), .pos = e.vec});
 
         case input::event_type::mouse_move_delta: {
             // There is no position, so the hover cannot change
             const mouse_delta_move_event_args a{.timestamp = timestamp, .modifiers = modifiers(), .delta = e.vec};
-            deliver_mouse([&](widget* v) { return v->on_mouse_delta_move(a); });
-        } break;
+            const bool                        handled = deliver_mouse([&](widget* v) { return v->on_mouse_delta_move(a); });
+            return handled || (m_pressed != 0 && m_press_in_ui);
+        }
 
         case input::event_type::mouse_up:
             m_mouse_pos = e.vec;
-            mouse_up(root, mouse_up_event_args{.timestamp = timestamp, .button = to_ui_mouse_button(e.button), .modifiers = modifiers(), .pos = e.vec});
-            break;
+            return mouse_up(root, mouse_up_event_args{.timestamp = timestamp, .button = to_ui_mouse_button(e.button), .modifiers = modifiers(), .pos = e.vec});
 
         case input::event_type::mouse_wheel:
             m_mouse_pos = e.vec;
-            mouse_wheel(root, mouse_wheel_event_args{.timestamp = timestamp, .modifiers = modifiers(), .wheel_delta = e.wheel, .pos = e.vec});
-            break;
+            return mouse_wheel(root, mouse_wheel_event_args{.timestamp = timestamp, .modifiers = modifiers(), .wheel_delta = e.wheel, .pos = e.vec});
 
         case input::event_type::mouse_capture_lost:
             mouse_capture_lost({.timestamp = timestamp});
@@ -187,28 +194,33 @@ namespace tavros::ui
             }
 
             // Commands go first
+            bool handled = false;
             if (down) {
                 if (const auto cmd = map_command(e.key, modifiers()); cmd != command_type::none) {
-                    send_command(cmd, timestamp);
+                    handled = send_command(cmd, timestamp);
                 }
             }
 
             const keyboard_key_up_event_args a{.timestamp = timestamp, .modifiers = modifiers(), .key = e.key};
-            bubble(m_keyboard_focus, [&](widget* v) {
-                return down ? v->on_key_down(a) : v->on_key_up(a);
-            });
-        } break;
+            // The key is delivered even if the command is handled
+            if (bubble(m_keyboard_focus, [&](widget* v) { return down ? v->on_key_down(a) : v->on_key_up(a); })) {
+                handled = true;
+            }
+            return handled;
+        }
 
         case input::event_type::key_press: {
             const key_press_event_args a{.timestamp = timestamp, .key_char = e.key_char};
             // The repeats are unrolled here, so the views do not care about them.
             // The focus is checked every time: a handler can change it.
+            bool handled = false;
             for (int i = 0, count = std::max<int>(e.repeats, 1); i < count && m_keyboard_focus; ++i) {
-                bubble(m_keyboard_focus, [&](widget* v) {
-                    return v->on_key_press(a);
-                });
+                if (bubble(m_keyboard_focus, [&](widget* v) { return v->on_key_press(a); })) {
+                    handled = true;
+                }
             }
-        } break;
+            return handled;
+        }
 
         case input::event_type::deactivate:
             deactivate(timestamp);
@@ -217,6 +229,9 @@ namespace tavros::ui
         default:
             break;
         }
+
+        // Window notifications and unknown events are never consumed by the UI
+        return false;
     }
 
     void input_router::set_keyboard_focus(widget* v)
@@ -283,7 +298,7 @@ namespace tavros::ui
         return m_keyboard_focus;
     }
 
-    void input_router::mouse_down(widget* root, const mouse_down_event_args& e)
+    bool input_router::mouse_down(widget* root, const mouse_down_event_args& e)
     {
         update_hover(root, e.pos, e.timestamp);
 
@@ -300,8 +315,12 @@ namespace tavros::ui
             if (m_captured) {
                 m_captured->on_mouse_down(args);
             }
-            return;
+            return m_press_in_ui;
         }
+
+        // Decided once, before the handlers: they can remove the widget.
+        // The whole press, up to the last release, belongs to the UI or to the application.
+        m_press_in_ui = m_hovered != nullptr;
 
         // The first button starts the press. The target is the widget under the cursor,
         // the capturing widget is the one that handles the press and can be its parent.
@@ -320,7 +339,7 @@ namespace tavros::ui
         // The focus handlers above could remove the widget: then forget() has cleared m_press
         widget* target = m_press.target;
         if (!target || !target->is_active()) {
-            return;
+            return m_press_in_ui;
         }
 
         // The first widget that handles the press captures the mouse.
@@ -334,15 +353,22 @@ namespace tavros::ui
             m_captured = nullptr;
             v = up;
         }
+
+        return m_press_in_ui;
     }
 
-    void input_router::mouse_move(widget* root, const mouse_move_event_args& e)
+    bool input_router::mouse_move(widget* root, const mouse_move_event_args& e)
     {
         update_hover(root, e.pos, e.timestamp);
-        deliver_mouse([&](widget* v) { return v->on_mouse_move(e); });
+        const bool handled = deliver_mouse([&](widget* v) { return v->on_mouse_move(e); });
+
+        if (m_pressed != 0) {
+            return m_press_in_ui;
+        }
+        return handled || m_hovered != nullptr;
     }
 
-    void input_router::mouse_up(widget* root, const mouse_up_event_args& e)
+    bool input_router::mouse_up(widget* root, const mouse_up_event_args& e)
     {
         // Before the delivery: the widget must know whether the button is released over it
         update_hover(root, e.pos, e.timestamp);
@@ -350,7 +376,7 @@ namespace tavros::ui
         // The press was not seen: it happened outside the window or has been cancelled
         const auto bit = button_bit(e.button);
         if ((m_pressed & bit) == 0) {
-            return;
+            return false;
         }
         m_pressed &= ~bit;
 
@@ -363,7 +389,7 @@ namespace tavros::ui
         }
 
         if (m_pressed != 0) {
-            return;
+            return m_press_in_ui;
         }
 
         // A click: the same button is pressed and released over the captured widget or its child
@@ -381,12 +407,29 @@ namespace tavros::ui
 
         m_captured = nullptr;
         update_hover(root, e.pos, e.timestamp); // hover the widget under the cursor
+
+        return m_press_in_ui;
     }
 
-    void input_router::mouse_wheel(widget* root, const mouse_wheel_event_args& e)
+    bool input_router::mouse_wheel(widget* root, const mouse_wheel_event_args& e)
     {
         update_hover(root, e.pos, e.timestamp);
-        deliver_mouse([&](widget* v) { return v->on_mouse_wheel(e); });
+
+        const auto deliver = [&](widget* v) { return v->on_mouse_wheel(e); };
+
+        if (m_pressed != 0) {
+            deliver_mouse(deliver);
+            return m_press_in_ui;
+        }
+
+        // A widget with the pointer is taken too: a popup must not pass the wheel through itself
+        widget* target = find_in_pos(root, e.pos, [](const widget& w) {
+            return w.supports(widget_capability::pointer) || w.supports(widget_capability::wheel);
+        });
+        bubble(target, deliver);
+
+        // The UI under the cursor consumes the wheel, even at the end of the scroll
+        return target != nullptr;
     }
 
     void input_router::mouse_capture_lost(const mouse_capture_lost_event_args& e)

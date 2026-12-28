@@ -52,7 +52,7 @@ namespace tavros::input
          *
          * @param event_queue A view of input events collected during this frame.
          */
-        void process_events(event_args_queue_view event_queue) noexcept;
+        void process_event(const event_args& e) noexcept;
 
         /**
          * @brief Returns true if the specified key is in the current frame held down.

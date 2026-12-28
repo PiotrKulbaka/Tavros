@@ -103,7 +103,7 @@ namespace tavros::renderer
          * @brief Computes the text layout if it is dirty.
          * @return Bounding box of the laid out text.
          */
-        geometry::aabb2 layout() noexcept;
+        geometry::aabb2 layout(float snap_y = 1.0f) noexcept;
 
         /**
          * @brief Returns the bounding box of the last computed layout.
@@ -126,6 +126,7 @@ namespace tavros::renderer
         text_align           m_text_align;
         float                m_line_wrap_width;
         float                m_line_spacing;
+        float                m_snap_y;
         text_style           m_default_style;
         geometry::aabb2      m_aabb;
     };

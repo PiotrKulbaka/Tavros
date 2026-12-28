@@ -1,6 +1,6 @@
 #pragma once
 
-#include <tavros/ui/base.hpp>
+#include <tavros/ui/widgets/base.hpp>
 
 namespace tavros::ui
 {
@@ -15,7 +15,7 @@ namespace tavros::ui
 
         virtual void draw_text(ui_context& ctx, const text_archetype& text, const text_lines_archetype& lines, math::vec2 origin, geometry::aabb2 clip, visual_state state) const = 0;
 
-        virtual void draw_icon(ui_context& ctx, icon_type icon, geometry::aabb2 box, visual_state state) const = 0;
+        virtual void draw_icon(ui_context& ctx, icon_kind icon, geometry::aabb2 box, visual_state state) const = 0;
 
         virtual void draw_selection(ui_context& ctx, const text_archetype& text, const text_lines_archetype& lines, size_t first_glyph, size_t glyph_count, math::vec2 origin, geometry::aabb2 clip, visual_state state) const = 0;
 

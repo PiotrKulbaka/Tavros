@@ -78,7 +78,7 @@ namespace tavros::ui
         return m_root;
     }
 
-    void ui_root::process_input(input::event_args_queue_view events) noexcept
+    void ui_root::process_input(input::event_args_queue_view events)
     {
         for (const auto& ce : events) {
             auto e = ce;
@@ -87,6 +87,7 @@ namespace tavros::ui
                 m_is_active = true;
             }
             if (!m_is_active) {
+                unprocessed_event(ce);
                 continue;
             }
             if (e.type == input::event_type::deactivate) {
@@ -97,7 +98,9 @@ namespace tavros::ui
                 m_is_mouse_over_window = true;
             }
 
-            m_input_router.process_input_event(&m_root, e);
+            if (!m_input_router.process_input_event(&m_root, e)) {
+                unprocessed_event(ce);
+            }
 
             // Force debug view
             if (e.type == input::event_type::key_up && e.key == input::keyboard_key::k_F2) {
@@ -197,6 +200,13 @@ namespace tavros::ui
         return state;
     }
 
+    void ui_root::unprocessed_event(const input::event_args& e) const
+    {
+        if (m_unprocessed_events_handler) {
+            m_unprocessed_events_handler(e);
+        }
+    }
+
     void ui_root::draw_r(widget* node, visual_state inherited_state)
     {
         if (!node->is_visible()) {
@@ -232,6 +242,7 @@ namespace tavros::ui
 
         node->draw(m_ctx, this_node_state);
 
+        auto g = m_ctx.ui_renderer().push_scissor_rect(node->bounds());
         for (auto& child : node->children()) {
             draw_r(&child, inherited_state);
         }

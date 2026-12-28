@@ -1,6 +1,6 @@
 #pragma once
 
-#include <tavros/ui/base.hpp>
+#include <tavros/ui/widgets/base.hpp>
 
 namespace tavros::ui
 {

@@ -1,8 +1,7 @@
 #pragma once
 
 #include <tavros/renderer/render_system.hpp>
-#include <tavros/ui/base.hpp>
-#include <tavros/ui/static/panel.hpp>
+#include <tavros/ui/widgets/structural/panel.hpp>
 #include <tavros/ui/input/input_router.hpp>
 
 namespace tavros::ui
@@ -20,6 +19,8 @@ namespace tavros::ui
     class ui_root : core::noncopyable
     {
     public:
+        using unprocessed_events_handler = std::function<void(const input::event_args&)>;
+
         ui_root(core::shared_ptr<renderer::render_system> rs);
         ~ui_root() noexcept = default;
 
@@ -35,9 +36,14 @@ namespace tavros::ui
             m_semantic = s;
         }
 
+        void set_unprocessed_event_listener(unprocessed_events_handler listener) noexcept
+        {
+            m_unprocessed_events_handler = std::move(listener);
+        }
+
         widget& root() noexcept;
 
-        void process_input(input::event_args_queue_view events) noexcept;
+        void process_input(input::event_args_queue_view events);
 
         /**
          * @brief Lays out the tree in the given rectangle (the size of the window).
@@ -52,6 +58,8 @@ namespace tavros::ui
         void draw_r(widget* node, visual_state state);
 
         visual_state get_initial_state() const noexcept;
+
+        void unprocessed_event(const input::event_args& e) const;
 
     private:
         core::shared_ptr<renderer::render_system> m_rs;
@@ -73,6 +81,8 @@ namespace tavros::ui
         ui_context m_ctx;
 
         input_router m_input_router;
+
+        unprocessed_events_handler m_unprocessed_events_handler;
     };
 
 } // namespace tavros::ui

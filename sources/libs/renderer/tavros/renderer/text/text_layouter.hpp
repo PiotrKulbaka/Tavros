@@ -59,6 +59,11 @@ namespace tavros::renderer
      *
      *  - Y strictly increases from top to bottom.
      *
+     * Pixel snapping:
+     *  - snap_y is the grid step in layout units (usually the pixel size), 0 disables snapping.
+     *  - The step between two baselines is snapped, not the accumulated Y,
+     *    so lines of the same metrics are always spaced equally.
+     *
      * Notes:
      *  - step_x in glyph_c is assumed precomputed (including kerning).
      *  - No shaping is performed.
@@ -88,7 +93,7 @@ namespace tavros::renderer
         template<
             core::archetype_with<glyph_c, position2d_c> Text,
             core::archetype_with<text_line_c>           Lines>
-        static geometry::aabb2 layout(Text& text, Lines& lines, text_align align = text_align::left, float line_spacing = 1.0f) noexcept
+        static geometry::aabb2 layout(Text& text, Lines& lines, text_align align = text_align::left, float line_spacing = 1.0f, float snap_y = 1.0f) noexcept
         {
             if (lines.size() == 0) {
                 return {};
@@ -108,11 +113,12 @@ namespace tavros::renderer
             };
 
             float max_width = 0.0f;
-            float y = 0.0f;
+            float y = 0.0f;   // baseline of the current line
+            float gap = 0.0f; // from the previous baseline to the bottom of its line, with spacing
 
             lines.view<text_line_c>().each([&](auto& line) {
                 float x = shift_x(line.width);
-                y += math::abs(line.ascent_y);
+                y += snap_to_grid(gap + math::abs(line.ascent_y), snap_y);
 
                 line.x = x;
                 line.baseline = y;
@@ -125,13 +131,13 @@ namespace tavros::renderer
                     p.value.set(x, y);
                     x += g.step_x;
                 });
-                y += math::abs(line.descent_y) + math::abs(line.descent_y - line.ascent_y) * (line_spacing - 1.0f);
+                gap = math::abs(line.descent_y) + math::abs(line.descent_y - line.ascent_y) * (line_spacing - 1.0f);
             });
 
             auto& last_line = lines.get<text_line_c>().back();
             auto  min_x = shift_x(max_width);
             auto  max_x = min_x + max_width;
-            auto  max_y = y - math::abs(last_line.descent_y - last_line.ascent_y) * (line_spacing - 1.0f);
+            auto  max_y = y + math::abs(last_line.descent_y);
 
             return {min_x, 0.0f, max_x, max_y};
         }
@@ -164,7 +170,7 @@ namespace tavros::renderer
          * @return Bounding box of the laid out text block or invalid bbox if text.size() is zero.
          */
         template<core::archetype_with<glyph_c, position2d_c> Text>
-        static geometry::aabb2 layout(Text& text, float line_wrap_width = -1.0f, text_align align = text_align::left, float line_spacing = 1.0f) noexcept
+        static geometry::aabb2 layout(Text& text, float line_wrap_width = -1.0f, text_align align = text_align::left, float line_spacing = 1.0f, float snap_y = 1.0f) noexcept
         {
             if (text.size() == 0) {
                 return {};
@@ -185,7 +191,8 @@ namespace tavros::renderer
 
             uint32 i = 0;
             uint32 end = static_cast<uint32>(text.size());
-            float  y = 0.0f;
+            float  y = 0.0f;   // baseline of the current line
+            float  gap = 0.0f; // from the previous baseline to the bottom of its line, with spacing
             float  ascent_y = 0.0f;
             float  descent_y = 0.0f;
             float  width = 0.0f;
@@ -199,7 +206,7 @@ namespace tavros::renderer
             while (i < end) {
                 auto  next_i = text_line_breaker::break_next_line(i, end, glyphs, ascent_y, descent_y, width, wrap, line_wrap_width);
                 float x = shift_x(width);
-                y += math::abs(ascent_y);
+                y += snap_to_grid(gap + math::abs(ascent_y), snap_y);
 
                 if (max_width < width) {
                     max_width = width;
@@ -211,14 +218,22 @@ namespace tavros::renderer
                 });
 
                 i = static_cast<uint32>(next_i);
-                y += math::abs(descent_y) + math::abs(descent_y - ascent_y) * (line_spacing - 1.0f);
+                gap = math::abs(descent_y) + math::abs(descent_y - ascent_y) * (line_spacing - 1.0f);
             }
 
             auto min_x = shift_x(max_width);
             auto max_x = min_x + max_width;
-            auto max_y = y - math::abs(descent_y - ascent_y) * (line_spacing - 1.0f);
+            auto max_y = y + math::abs(descent_y);
 
             return {min_x, 0.0f, max_x, max_y};
+        }
+
+    private:
+        static float snap_to_grid(float value, float step) noexcept
+        {
+            // 0.501 instead of 0.5: float noise near a half step must not
+            // round equal values in different directions
+            return step > 0.0f ? std::floor(value / step + 0.501f) * step : value;
         }
     };
 

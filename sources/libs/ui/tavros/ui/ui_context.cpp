@@ -2,6 +2,7 @@
 
 #include <tavros/ui/visual/flat_painter.hpp>
 #include <tavros/core/debug/assert.hpp>
+#include <tavros/core/logger/logger.hpp>
 
 namespace tavros::ui
 {
@@ -36,7 +37,7 @@ namespace tavros::ui
 
     const assets::font* ui_context::load_font(core::string_view path)
     {
-        const auto* fnt = m_rs->resource_manager()->try_get_font(path);
+        const auto* fnt = m_rs->resource_manager()->load_font(path);
         const auto* ret = fnt ? fnt : m_rs->resource_manager()->default_font();
         m_font_atlas.register_font(ret);
         update_font_atlas();
@@ -49,22 +50,27 @@ namespace tavros::ui
             return;
         }
 
-        auto atlas = m_font_atlas.invalidate_old_and_bake_new_atlas(48.0f, 12.0f);
+        auto atlas = m_font_atlas.invalidate_old_and_bake_new_atlas(32.0f, 6.0f);
+
+        if (atlas.width() == 0 || atlas.height() == 0) {
+            return;
+        }
 
         renderer::texture_desc::texture_load_params load_params;
         load_params.width = atlas.width();
         load_params.height = atlas.height();
-        load_params.gen_mipmaps = true;
+        load_params.gen_mipmaps = false;
         load_params.type = renderer::rhi::texture_type::texture_2d;
         load_params.pixel_format = renderer::rhi::pixel_format::r8sn;
 
         renderer::texture_desc desc("UIFontAtlas", load_params);
 
+        tavros::core::logger::print_debug("ui_context", "Create new atlas texture");
+        const auto new_texture = m_rs->resource_manager()->create_texture(atlas, desc);
         if (m_fonts_texture) {
             m_rs->resource_manager()->release_texture(m_fonts_texture);
         }
-
-        m_fonts_texture = m_rs->resource_manager()->create_texture(atlas, desc);
+        m_fonts_texture = new_texture;
     }
 
 } // namespace tavros::ui

@@ -68,86 +68,84 @@ namespace tavros::input
         m_is_frame_started = false;
     }
 
-    void input_manager::process_events(event_args_queue_view event_queue) noexcept
+    void input_manager::process_event(const event_args& e) noexcept
     {
-        for (auto& e : event_queue) {
-            if (!m_is_active) {
-                if (event_type::activate == e.type) {
-                    m_is_active = true;
-                }
-                continue;
-            }
-
-            switch (e.type) {
-            case event_type::none:
-                ::logger.warning("event `none` received");
-                break;
-
-            case event_type::mouse_down:
-                on_mouse_down(e.button, e.time_us);
-                break;
-
-            case event_type::mouse_enter:
-                m_is_mouse_entered = true;
-                break;
-
-            case event_type::mouse_leave:
-                m_is_mouse_leaved = true;
-                break;
-
-            case event_type::mouse_move:
-                on_mouse_move(e.vec, false);
-                break;
-
-            case event_type::mouse_move_delta:
-                on_mouse_move(e.vec, true);
-                break;
-
-            case event_type::mouse_up:
-                on_mouse_up(e.button, e.time_us);
-                break;
-
-            case event_type::mouse_wheel:
-                m_is_wheel_scrolled = true;
-                m_wheel_delta += e.wheel;
-                break;
-
-            case event_type::key_down:
-                on_key_down(e.key, e.time_us);
-                break;
-
-            case event_type::key_press:
-                break;
-
-            case event_type::key_up:
-                on_key_up(e.key, e.time_us);
-                break;
-
-            case event_type::window_size:
-                m_is_window_resized = true;
-                m_window_size = math::isize2(static_cast<int32>(e.vec.x), static_cast<int32>(e.vec.y));
-                break;
-
-            case event_type::window_move:
-                m_is_window_moved = true;
-                m_window_pos = e.vec;
-                break;
-
-            case event_type::activate:
+        if (!m_is_active) {
+            if (event_type::activate == e.type) {
                 m_is_active = true;
-                break;
-
-            case event_type::deactivate:
-                m_is_active = false;
-                break;
-
-            case event_type::mouse_capture_lost:
-                break;
-
-            default:
-                TAV_UNREACHABLE();
-                break;
             }
+            return;
+        }
+
+        switch (e.type) {
+        case event_type::none:
+            ::logger.warning("event `none` received");
+            break;
+
+        case event_type::mouse_down:
+            on_mouse_down(e.button, e.time_us);
+            break;
+
+        case event_type::mouse_enter:
+            m_is_mouse_entered = true;
+            break;
+
+        case event_type::mouse_leave:
+            m_is_mouse_leaved = true;
+            break;
+
+        case event_type::mouse_move:
+            on_mouse_move(e.vec, false);
+            break;
+
+        case event_type::mouse_move_delta:
+            on_mouse_move(e.vec, true);
+            break;
+
+        case event_type::mouse_up:
+            on_mouse_up(e.button, e.time_us);
+            break;
+
+        case event_type::mouse_wheel:
+            m_is_wheel_scrolled = true;
+            m_wheel_delta += e.wheel;
+            break;
+
+        case event_type::key_down:
+            on_key_down(e.key, e.time_us);
+            break;
+
+        case event_type::key_press:
+            break;
+
+        case event_type::key_up:
+            on_key_up(e.key, e.time_us);
+            break;
+
+        case event_type::window_size:
+            m_is_window_resized = true;
+            m_window_size = math::isize2(static_cast<int32>(e.vec.x), static_cast<int32>(e.vec.y));
+            break;
+
+        case event_type::window_move:
+            m_is_window_moved = true;
+            m_window_pos = e.vec;
+            break;
+
+        case event_type::activate:
+            m_is_active = true;
+            break;
+
+        case event_type::deactivate:
+            m_is_active = false;
+            break;
+
+        case event_type::mouse_capture_lost:
+            break;
+
+        default:
+            TAV_UNREACHABLE();
+            break;
         }
     }
 

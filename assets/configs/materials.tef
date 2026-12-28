@@ -26,62 +26,6 @@ mt = {
         }
     }
 
-    skybox = {
-        shaders = {
-            vertex = "tavros/shaders/skybox.vert"
-            fragment = "tavros/shaders/skybox.frag"
-        }
-
-        color = {
-            base_color = { 
-                mask = "rgba"
-                blend = "off"
-            }
-        }
-
-        depth = {
-            test = true
-            write = false
-            compare_op = "less_equal"
-        }
-
-        topology = "triangles"
-
-        rasterizer = {
-            cull = "off"
-            front_face = "ccw" 
-            fill_mode = "fill"
-        }
-    }
-
-    world_grid = {
-        shaders = {
-            vertex = "tavros/shaders/world_grid.vert"
-            fragment = "tavros/shaders/world_grid.frag"
-        }
-
-        color = {
-            base_color = { 
-                mask = "rgba"
-                blend = "alpha"
-            }
-        }
-
-        depth = {
-            test = true
-            write = false
-            compare_op = "less"
-        }
-
-        topology = "triangle_strip"
-
-        rasterizer = {
-            cull = "off"
-            front_face = "ccw" 
-            fill_mode = "fill"
-        }
-    }
-
     ui_material = {
         shaders = {
             vertex = "tavros/shaders/uir.vert"
@@ -194,6 +138,79 @@ debug_materials = {
 
     points_test_write : debug_materials.basic = {
         topology = "points"
+        depth = {
+            test = true
+            write = true
+            compare_op = "less"
+        }
+    }
+
+    skybox = {
+        shaders = {
+            vertex = "tavros/shaders/skybox.vert"
+            fragment = "tavros/shaders/skybox.frag"
+        }
+
+        color = {
+            base_color = { 
+                mask = "rgba"
+                blend = "off"
+            }
+        }
+
+        depth = {
+            test = true
+            write = false
+            compare_op = "less_equal"
+        }
+
+        topology = "triangles"
+
+        rasterizer = {
+            cull = "off"
+            front_face = "ccw" 
+            fill_mode = "fill"
+        }
+    }
+
+    grid_base = {
+        shaders = {
+            vertex = "tavros/shaders/world_grid.vert"
+            fragment = "tavros/shaders/world_grid.frag"
+        }
+
+        color = {
+            base_color = { 
+                blend = "alpha"
+            }
+        }
+
+        depth = {
+            test = false
+            write = false
+            compare_op = "less"
+        }
+
+        topology = "triangles"
+
+        rasterizer = {
+            cull = "off"
+            front_face = "ccw" 
+            fill_mode = "fill"
+        }
+    }
+
+    grid_no_test : debug_materials.grid_base = {}
+
+    grid_test : debug_materials.grid_base = {
+        depth = {
+            test = true
+            write = false
+            compare_op = "less"
+        }
+    }
+
+    grid_test_write : debug_materials.grid_base = {
         depth = {
             test = true
             write = true

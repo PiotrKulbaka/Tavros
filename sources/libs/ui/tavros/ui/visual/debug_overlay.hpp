@@ -3,9 +3,8 @@
 #include <tavros/core/string_view.hpp>
 #include <tavros/core/flags.hpp>
 #include <tavros/renderer/text/rich_text.hpp>
-#include <tavros/ui/base.hpp>
+#include <tavros/ui/widgets/base.hpp>
 
-#include <optional>
 #include <type_traits>
 
 namespace tavros::ui
@@ -166,8 +165,6 @@ namespace tavros::ui
             } else {
                 static_assert(sizeof(U) == 0, "debug_overlay::val: unsupported type");
             }
-
-            return write(v, k_text_style);
         }
 
         debug_overlay& val_pos(math::vec2 v);

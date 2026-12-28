@@ -38,10 +38,7 @@ namespace tavros::ui
             return;
         }
 
-        auto&      r = ctx.ui_renderer();
-        const auto pxs = r.pixel_size();
-
-        box = box.snapped(pxs);
+        auto& r = ctx.ui_renderer();
 
         // The round flag overrides the radius of the style, so the inner radius is not the baked one
         const bool round = state.has_flag(visual_state_flags::round);
@@ -55,7 +52,7 @@ namespace tavros::ui
             const auto  shadow_box = geometry::aabb2(box.min - grow, box.max + grow) + sh.offset;
 
             r.rect(shadow_box, br)
-                .shadow(0.0f, sh.blur)
+                .edge(0.0f, sh.blur)
                 .cut_rect(box, br)
                 .fill_color(sh.color.color())
                 .draw();
@@ -63,12 +60,12 @@ namespace tavros::ui
 
         // Focus: the ring around the box. The styles that must not have it (the fill) have a transparent one
         if (focused) {
-            r.rect(box, br).shadow(0.0f, 2.0f).cut_rect(box, br).fill_color(st.focus.color()).draw();
+            r.rect(box, br).edge(0.0f, 2.0f).cut_rect(box, br).fill_color(st.focus.color()).draw();
         }
 
         if (st.has_border()) {
             const auto ibr = round ? geometry::to_inner_radius(br, st.border_thickness) : st.inner_radius;
-            const auto ib = box.shrinked(st.border_thickness).snapped(pxs);
+            const auto ib = box.shrinked(st.border_thickness);
 
             // border
             r.rect(box, br).cut_rect(ib, ibr).fill_color(st.border.color()).draw();
@@ -88,6 +85,7 @@ namespace tavros::ui
         const auto& st = m_theme->style(state);
 
         auto&       r = ctx.ui_renderer();
+        const auto  pixel_size = r.pixel_size();
         const auto& atlas = ctx.font_atlas();
         const auto  atlas_pad = atlas.sdf_padding_pixels() / atlas.sdf_scale_pixels();
         const auto  atlas_texture = ctx.font_texture();
@@ -101,7 +99,12 @@ namespace tavros::ui
         const auto for_each_visible_glyph = [&](auto&& fn) {
             // TODO: use each_n; find first and last visible lines. Also for glyphs.
             line_view.each([&](const renderer::text_line_c& line) {
-                const auto line_box = line.box() + origin;
+                // Put the baseline on the boundary between two pixel rows
+                const auto baseline = origin.y + line.baseline;
+                const auto snapped_baseline = std::floor(baseline / pixel_size + 0.501f) * pixel_size;
+                const auto line_origin = math::vec2(origin.x, snapped_baseline - line.baseline);
+
+                const auto line_box = line.box() + line_origin;
                 if (!clip.intersects(line_box)) {
                     return;
                 }
@@ -114,7 +117,10 @@ namespace tavros::ui
                         }
 
                         const auto pad = atlas_pad * g.size;
-                        const auto pos = math::vec2(p.value.x + l.value.left - pad, p.value.y + l.value.top - pad) + origin;
+                        const auto pos = math::vec2(
+                            p.value.x + l.value.left - pad + origin.x,
+                            snapped_baseline + l.value.top - pad
+                        );
                         const auto glyph_box = geometry::aabb2(pos, pos + l.value.size() + pad * 2.0f);
 
                         if (!clip.intersects(glyph_box)) {
@@ -131,33 +137,36 @@ namespace tavros::ui
             });
         };
 
-        r.push_scissor_rect(clip);
+        {
+            auto scope = r.push_scissor_rect(clip);
+            // Pass 1: the shadow of all the glyphs, so it never covers a neighbour glyph
+            if (st.has_text_shadow() && !state.has_flag(visual_state_flags::debug_no_shadow)) {
+                const auto sh_c = st.text_shadow.color.color();
+                const auto sh_o = st.text_shadow.offset;
 
-        // Pass 1: the shadow of all the glyphs, so it never covers a neighbour glyph
-        if (st.has_text_shadow()) {
-            const auto sh_c = st.text_shadow.color.color();
-            const auto sh_o = st.text_shadow.offset;
+                for_each_visible_glyph([&](const geometry::aabb2& glyph_box, const math::vec4& entry, float pad, const renderer::glyph_style_c&) {
+                    r.sdf(glyph_box + sh_o, atlas_texture, entry, pad).fill_color(sh_c).draw();
+                });
+            }
 
-            for_each_visible_glyph([&](const geometry::aabb2& glyph_box, const math::vec4& entry, float pad, const renderer::glyph_style_c&) {
-                r.sdf(glyph_box + sh_o, atlas_texture, entry, pad).fill_color(sh_c).draw();
+            // Pass 2: the glyphs. The color of a glyph wins over the color of the style
+            for_each_visible_glyph([&](const geometry::aabb2& glyph_box, const math::vec4& entry, float pad, const renderer::glyph_style_c& s) {
+                const auto cl = s.color.is_transparent() ? fg_c : s.color;
+                r.sdf(glyph_box, atlas_texture, entry, pad).fill_color(cl).edge(0.0f, 0.25f).h_ssaa().draw();
             });
         }
-
-        // Pass 2: the glyphs. The color of a glyph wins over the color of the style
-        for_each_visible_glyph([&](const geometry::aabb2& glyph_box, const math::vec4& entry, float pad, const renderer::glyph_style_c& s) {
-            const auto cl = s.color.is_transparent() ? fg_c : s.color;
-            r.sdf(glyph_box, atlas_texture, entry, pad).fill_color(cl).draw();
-        });
-
-        r.pop_scissor_rect();
 
         if (state.has_flag(visual_state_flags::debug_hovered)) {
             draw_debug_text_bounds(ctx, text, lines, origin, clip);
         }
     }
 
-    void flat_painter::draw_icon(ui_context& ctx, icon_type icon, geometry::aabb2 box, visual_state state) const
+    void flat_painter::draw_icon(ui_context& ctx, icon_kind icon, geometry::aabb2 box, visual_state state) const
     {
+        if (icon == icon_kind::none) {
+            return;
+        }
+
         // Fit to the square and center it. The border is not taken into account:
         // the widget passes the box it wants the icon in
         const auto  size = box.size();
@@ -181,56 +190,61 @@ namespace tavros::ui
         };
 
         switch (icon) {
-        case icon_type::check:
+        case icon_kind::none:
+            break;
+
+        case icon_kind::check:
             line(point(0.18f, 0.52f), point(0.40f, 0.74f));
             line(point(0.40f, 0.74f), point(0.84f, 0.26f));
             break;
 
-        case icon_type::dash:
+        case icon_kind::dash:
             line(point(0.28f, 0.50f), point(0.72f, 0.50f));
             break;
 
-        case icon_type::dot: {
+        case icon_kind::dot: {
             const float dot = side * 0.5f;
             const auto  c = point(0.5f, 0.5f);
             const auto  dot_box = geometry::aabb2(c.x - dot * 0.5f, c.y - dot * 0.5f, c.x + dot * 0.5f, c.y + dot * 0.5f);
             r.rect(dot_box, radius4(dot * 0.5f)).fill_color(color).draw();
         } break;
 
-        case icon_type::close:
+        case icon_kind::close:
             line(point(0.25f, 0.25f), point(0.75f, 0.75f));
             line(point(0.75f, 0.25f), point(0.25f, 0.75f));
             break;
 
-        case icon_type::plus:
+        case icon_kind::plus:
             line(point(0.20f, 0.50f), point(0.80f, 0.50f));
             line(point(0.50f, 0.20f), point(0.50f, 0.80f));
             break;
 
-        case icon_type::minus:
+        case icon_kind::minus:
             line(point(0.20f, 0.50f), point(0.80f, 0.50f));
             break;
 
         // The arrows are chevrons: two lines that meet in the tip
-        case icon_type::arrow_up:
+        case icon_kind::arrow_up:
             line(point(0.25f, 0.62f), point(0.50f, 0.37f));
             line(point(0.50f, 0.37f), point(0.75f, 0.62f));
             break;
 
-        case icon_type::arrow_down:
+        case icon_kind::arrow_down:
             line(point(0.25f, 0.38f), point(0.50f, 0.63f));
             line(point(0.50f, 0.63f), point(0.75f, 0.38f));
             break;
 
-        case icon_type::arrow_left:
+        case icon_kind::arrow_left:
             line(point(0.62f, 0.25f), point(0.37f, 0.50f));
             line(point(0.37f, 0.50f), point(0.62f, 0.75f));
             break;
 
-        case icon_type::arrow_right:
+        case icon_kind::arrow_right:
             line(point(0.38f, 0.25f), point(0.63f, 0.50f));
             line(point(0.63f, 0.50f), point(0.38f, 0.75f));
             break;
+        default:
+            TAV_UNREACHABLE();
         }
     }
 
@@ -249,8 +263,8 @@ namespace tavros::ui
         const auto line_view = lines.view<const renderer::text_line_c>();
         const auto g = text.view<const renderer::glyph_c, const renderer::position2d_c>();
 
-        auto& r = ctx.ui_renderer();
-        r.push_scissor_rect(clip);
+        auto&      r = ctx.ui_renderer();
+        auto       scope = r.push_scissor_rect(clip);
         const auto pixel_size = r.pixel_size();
 
         for (size_t li = 0; li < lines.size(); ++li) {
@@ -288,8 +302,6 @@ namespace tavros::ui
             const auto rect = geometry::aabb2(origin.x + x_left, top, origin.x + x_right, bottom).snapped(pixel_size);
             r.quad(rect).fill_color(color).draw();
         }
-
-        r.pop_scissor_rect();
     }
 
     void flat_painter::draw_caret(ui_context& ctx, geometry::aabb2 caret, geometry::aabb2 clip, visual_state state) const
@@ -299,9 +311,8 @@ namespace tavros::ui
         }
 
         auto& r = ctx.ui_renderer();
-        r.push_scissor_rect(clip);
+        auto  scope = r.push_scissor_rect(clip);
         r.rect(caret.snapped(r.pixel_size())).fill_color(m_theme->style(state).caret).draw();
-        r.pop_scissor_rect();
     }
 
 } // namespace tavros::ui
