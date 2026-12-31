@@ -2,6 +2,7 @@
 
 #include <tavros/ui/widgets/input/scroll_bar.hpp>
 #include <tavros/ui/widgets/structural/panel.hpp>
+#include <tavros/ui/widgets/display/label.hpp>
 
 namespace tavros::ui
 {
@@ -38,9 +39,23 @@ namespace tavros::ui
     {
     public:
         scroll_view();
+        ~scroll_view() noexcept = default;
 
         /// @brief The widget to put the children and the layouter into.
-        widget& content() noexcept;
+        widget&       content() noexcept;
+        const widget& content() const noexcept;
+
+        scroll_bar&       h_scroll() noexcept;
+        const scroll_bar& h_scroll() const noexcept;
+
+        scroll_bar&       v_scroll() noexcept;
+        const scroll_bar& v_scroll() const noexcept;
+
+        void              set_placeholder(core::string_view utf8);
+        core::string_view placeholder() const noexcept;
+
+        label&       placeholder_label() noexcept;
+        const label& placeholder_label() const noexcept;
 
         void set_axes(bool x, bool y) noexcept;
         void set_bar_policy(orientation_axis orient, scroll_bar_policy policy) noexcept;
@@ -48,6 +63,7 @@ namespace tavros::ui
 
         /// @brief Scrolls to the offset, clamped to the content. Returns false if nothing changed.
         bool scroll_to(math::vec2 offset) noexcept;
+        bool scroll_to_view(aabb2 bounds) noexcept;
 
         void on_update(update_context& ctx) override;
         void on_draw(draw_context& ctx, visual_state state) const override;
@@ -69,6 +85,7 @@ namespace tavros::ui
         void       sync_bars() noexcept;
 
     private:
+        label             m_placeholder;
         scroll_viewport   m_content;
         scroll_bar        m_vbar;
         scroll_bar        m_hbar;

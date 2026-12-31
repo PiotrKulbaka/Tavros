@@ -1,6 +1,7 @@
 #include <tavros/ui/widgets/structural/scroll_view.hpp>
 
 #include <tavros/ui/layout/layouter.hpp>
+#include <tavros/ui/layout/layout_utils.hpp>
 
 namespace tavros::ui
 {
@@ -64,8 +65,10 @@ namespace tavros::ui
         math::vec2 measure(widget&, math::vec2 avail) noexcept override
         {
             auto&      v = m_view;
+            const auto margin = v.m_content.margin().size();
+
             const auto measure_with = [&](bars b) {
-                auto space = math::max(avail - v.reserved(b), math::vec2(0.0f));
+                auto space = detail::non_negative(avail - v.reserved(b) - margin);
                 // Unlimited space along the scrolled axes: the content takes as much as it needs
                 if (v.m_content.scrolls_x()) {
                     space.x = k_max_ui_size;
@@ -85,7 +88,15 @@ namespace tavros::ui
                 measure_with(v.m_bars);
             }
 
-            return math::min(v.m_content.desired_size() + v.reserved(v.m_bars), avail);
+            auto desired = v.m_content.desired_size();
+            if (!v.m_content.has_children()) {
+                widget*    items[] = {&v.m_placeholder};
+                const auto padding = v.m_content.padding().size();
+                const auto space = detail::non_negative(avail - v.reserved(v.m_bars) - margin - padding);
+                desired = math::max(desired, measure_vertical(items, space, 0.0f) + padding);
+            }
+
+            return math::min(desired + margin + v.reserved(v.m_bars), avail);
         }
 
         math::vec2 arrange(widget&, aabb2 area) noexcept override
@@ -95,23 +106,33 @@ namespace tavros::ui
             // The final size can differ from the one offered in measure()
             v.m_bars = v.resolve_bars(area.size());
 
-            const auto size = math::max(area.size() - v.reserved(v.m_bars), math::vec2(0.0f));
+            const auto size = detail::non_negative(area.size() - v.reserved(v.m_bars));
             const auto corner = area.min + size;
+            const auto viewport = aabb2{area.min, corner}.shrinked(v.m_content.margin());
 
             // The content or the window could change: keep the offset in range before placing the children
-            const auto view = size - v.m_content.padding().size();
+            const auto view = detail::non_negative(viewport.size() - v.m_content.padding().size());
             v.m_content.set_content_offset(v.clamp_offset(v.m_content.content_offset(), view));
-            v.m_content.arrange({area.min, corner});
+            v.m_content.arrange(viewport);
+
+            if (!v.m_content.has_children()) {
+                widget* items[] = {&v.m_placeholder};
+                arrange_vertical(items, v.m_content.content_box(), 0.0f, arrangement_strategy::center);
+            } else {
+                v.m_placeholder.arrange({corner, corner});
+            }
 
             // A hidden bar gets an empty rectangle. set_visible() would invalidate the layout from inside of it
             if (v.m_bars.vertical) {
-                v.m_vbar.arrange({{corner.x, area.min.y}, {area.max.x, corner.y}});
+                const aabb2 outer{{corner.x, area.min.y}, {area.max.x, corner.y}};
+                v.m_vbar.arrange(outer.shrinked(v.m_vbar.margin()));
             } else {
                 v.m_vbar.arrange({corner, corner});
             }
 
             if (v.m_bars.horizontal) {
-                v.m_hbar.arrange({{area.min.x, corner.y}, {corner.x, area.max.y}});
+                const aabb2 outer{{area.min.x, corner.y}, {corner.x, area.max.y}};
+                v.m_hbar.arrange(outer.shrinked(v.m_hbar.margin()));
             } else {
                 v.m_hbar.arrange({corner, corner});
             }
@@ -131,9 +152,17 @@ namespace tavros::ui
         : m_vbar(orientation_axis::vertical)
         , m_hbar(orientation_axis::horizontal)
     {
-        add_child(&m_content, &m_vbar, &m_hbar);
+        add_child(&m_content, &m_vbar, &m_hbar, &m_placeholder);
+
+        m_placeholder.set_text("No items");
+        m_placeholder.set_font_color(k_placeholder_color);
+        m_placeholder.set_horizontal_alignment(alignment::center);
+        m_placeholder.set_vertical_alignment(alignment::center);
 
         set_layouter(core::make_unique<view_layouter>(*this));
+        m_vbar.set_margin({2.0f, 0.0f, 0.0f, 0.0f});
+        m_hbar.set_margin({0.0f, 2.0f, 0.0f, 0.0f});
+        m_content.set_padding(2.0f);
 
         m_vbar.set_scroll_handler([this](float value) {
             auto offset = m_content.content_offset();
@@ -150,6 +179,51 @@ namespace tavros::ui
     widget& scroll_view::content() noexcept
     {
         return m_content;
+    }
+
+    const widget& scroll_view::content() const noexcept
+    {
+        return m_content;
+    }
+
+    scroll_bar& scroll_view::h_scroll() noexcept
+    {
+        return m_hbar;
+    }
+
+    const scroll_bar& scroll_view::h_scroll() const noexcept
+    {
+        return m_hbar;
+    }
+
+    scroll_bar& scroll_view::v_scroll() noexcept
+    {
+        return m_vbar;
+    }
+
+    const scroll_bar& scroll_view::v_scroll() const noexcept
+    {
+        return m_vbar;
+    }
+
+    void scroll_view::set_placeholder(core::string_view utf8)
+    {
+        m_placeholder.set_text(utf8);
+    }
+
+    core::string_view scroll_view::placeholder() const noexcept
+    {
+        return m_placeholder.text();
+    }
+
+    label& scroll_view::placeholder_label() noexcept
+    {
+        return m_placeholder;
+    }
+
+    const label& scroll_view::placeholder_label() const noexcept
+    {
+        return m_placeholder;
     }
 
     void scroll_view::set_axes(bool x, bool y) noexcept
@@ -180,8 +254,30 @@ namespace tavros::ui
         return true;
     }
 
+    bool scroll_view::scroll_to_view(aabb2 bounds) noexcept
+    {
+        const auto view = m_content.content_box();
+
+        const auto to_min = bounds.min - view.min;
+        const auto to_max = bounds.max - view.max;
+
+        const auto delta = [](float a, float b) {
+            if (a < 0.0f && b < 0.0f) {
+                return std::max(a, b);
+            }
+            if (a > 0.0f && b > 0.0f) {
+                return std::min(a, b);
+            }
+            return 0.0f;
+        };
+
+        const math::vec2 shift(delta(to_min.x, to_max.x), delta(to_min.y, to_max.y));
+        return scroll_to(m_content.content_offset() + shift);
+    }
+
     void scroll_view::on_update(update_context&)
     {
+        m_placeholder.set_visible(!content().has_children());
         sync_bars();
     }
 
@@ -192,7 +288,7 @@ namespace tavros::ui
 
     bool scroll_view::supports(widget_capability capability) const noexcept
     {
-        return capability == widget_capability::wheel || panel::supports(capability);
+        return capability == widget_capability::wheel;
     }
 
     bool scroll_view::on_mouse_wheel(const mouse_wheel_event_args& e)
@@ -206,7 +302,7 @@ namespace tavros::ui
     {
         constexpr float k_eps = 0.5f;
 
-        const auto content = m_content.desired_size();
+        const auto content = m_content.desired_size() + m_content.margin().size();
         const bool auto_v = m_content.scrolls_y() && m_vpolicy == scroll_bar_policy::automatic;
         const bool auto_h = m_content.scrolls_x() && m_hpolicy == scroll_bar_policy::automatic;
 
@@ -217,14 +313,17 @@ namespace tavros::ui
 
         // The horizontal bar takes height: the vertical one can become necessary
         if (!b.vertical && b.horizontal && auto_v) {
-            b.vertical = content.y > size.y - m_hbar.thickness() + k_eps;
+            b.vertical = content.y > size.y - reserved(b).y + k_eps;
         }
         return b;
     }
 
     math::vec2 scroll_view::reserved(bars b) const noexcept
     {
-        return {b.vertical ? m_vbar.thickness() : 0.0f, b.horizontal ? m_hbar.thickness() : 0.0f};
+        return {
+            b.vertical ? m_vbar.thickness() + m_vbar.margin().size().x : 0.0f,
+            b.horizontal ? m_hbar.thickness() + m_hbar.margin().size().y : 0.0f
+        };
     }
 
     math::vec2 scroll_view::clamp_offset(math::vec2 offset, math::vec2 view) const noexcept

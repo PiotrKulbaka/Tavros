@@ -15,11 +15,10 @@ namespace tavros::ui
     {
         m_line.set_horizontal_alignment(alignment::start);
         m_line.set_vertical_alignment(alignment::start);
-        m_placeholder.set_font_color(math::color32(0x8a, 0x8a, 0x93));
+        m_placeholder.set_font_color(k_placeholder_color);
         m_placeholder.set_text("Placeholder");
 
-        add_child(&m_line);
-        add_child(&m_placeholder);
+        add_child(&m_line, &m_placeholder);
 
         set_surface_role(surface_role::field);
     }

@@ -83,7 +83,7 @@ namespace tavros::ui
 
     void progress_bar::on_draw(draw_context& ctx, visual_state state) const
     {
-        panel::on_draw(ctx, state | visual_state_flags::round);
+        panel::on_draw(ctx, state | visual_state_flags::round_background);
 
         const float f = fraction();
         if (f <= 0.0f) {
@@ -97,7 +97,7 @@ namespace tavros::ui
             cb.max.y = cb.min.y + cb.height() * f;
         }
 
-        const auto fill_visual_state = (state & ~k_role_mask) | visual_state_flags::round | visual_state_flags::fill;
+        const auto fill_visual_state = (state & ~k_role_mask) | visual_state_flags::round_background | visual_state_flags::fill;
         ctx.painter().draw_surface(ctx, cb, fill_visual_state);
     }
 

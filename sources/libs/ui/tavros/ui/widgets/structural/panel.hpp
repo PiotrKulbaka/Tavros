@@ -14,6 +14,12 @@ namespace tavros::ui
         explicit panel() noexcept;
         ~panel() noexcept override = default;
 
+        void show_background(bool show) noexcept;
+
+        void show_border(bool show) noexcept;
+
+        void set_round_background(bool round) noexcept;
+
         void set_surface_role(ui::surface_role role) noexcept;
 
         ui::surface_role surface_role() const noexcept;
@@ -22,6 +28,9 @@ namespace tavros::ui
 
     private:
         ui::surface_role m_role;
+        bool             m_show_bg;
+        bool             m_show_br;
+        bool             m_round_bg;
     };
 
 } // namespace tavros::ui

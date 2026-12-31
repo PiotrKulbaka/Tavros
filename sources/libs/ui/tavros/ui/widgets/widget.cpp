@@ -121,7 +121,9 @@ namespace tavros::ui
             write_flag(visual_state_flags::fill, "fill");
             write_flag(visual_state_flags::overlay, "overlay");
             write_flag(visual_state_flags::item, "item");
-            write_flag(visual_state_flags::round, "round");
+            write_flag(visual_state_flags::round_background, "round_background");
+            write_flag(visual_state_flags::no_border, "no_border");
+            write_flag(visual_state_flags::no_background, "no_background");
 
             if (!has_flags) {
                 overlay.text("none");
@@ -381,6 +383,62 @@ namespace tavros::ui
         }
     }
 
+    void widget::set_overlay(const overlay_placement& placement) noexcept
+    {
+        m_overlay = placement;
+
+        // Moving an overlay does not change the layout of the others
+        if (!m_is_overlay) {
+            m_is_overlay = true;
+            invalidate_layout();
+        }
+    }
+
+    void widget::reset_overlay() noexcept
+    {
+        if (!m_is_overlay) {
+            return;
+        }
+        m_is_overlay = false;
+        invalidate_layout();
+    }
+
+    bool widget::is_overlay() const noexcept
+    {
+        return m_is_overlay;
+    }
+
+    const overlay_placement& widget::overlay() const noexcept
+    {
+        return m_overlay;
+    }
+
+    bool widget::in_layout() const noexcept
+    {
+        return m_is_visible && !m_is_overlay;
+    }
+
+    void widget::arrange_overlay(aabb2 window)
+    {
+        const auto* anchor_widget = parent();
+        if (!m_is_overlay || !anchor_widget) {
+            return;
+        }
+
+        const auto size = measure(window.size());
+        const auto area = anchor_widget->bounds();
+
+        auto pos = area.min + m_overlay.offset;
+        pos.x += area.size().x * m_overlay.anchor.x - size.x * m_overlay.pivot.x;
+        pos.y += area.size().y * m_overlay.anchor.y - size.y * m_overlay.pivot.y;
+
+        // The position is snapped before arrange(), so the size does not jump while moving
+        pos = snap_round(pos, snap_size());
+
+        arrange_content(size);
+        arrange({pos, pos + size});
+    }
+
     math::vec2 widget::desired_size() const noexcept
     {
         return m_desired_size;
@@ -420,7 +478,7 @@ namespace tavros::ui
             children_size = m_layouter->measure(*this, content_avail);
         } else {
             for (auto& child : children()) {
-                if (!child.is_visible()) {
+                if (!child.in_layout()) {
                     continue;
                 }
 
@@ -458,7 +516,7 @@ namespace tavros::ui
             const auto content_size = cb.size();
 
             for (auto& child : children()) {
-                if (!child.is_visible()) {
+                if (!child.in_layout()) {
                     continue;
                 }
 
@@ -517,6 +575,14 @@ namespace tavros::ui
 
         m_arranged_for = final_bounds;
         m_arrange_valid = true;
+    }
+
+    visual_state widget::resolve_visual_state(visual_state inherited) const noexcept
+    {
+        if (is_overlay()) {
+            return inherited & ~visual_state_flags::hovered & ~visual_state_flags::pressed;
+        }
+        return inherited;
     }
 
     void widget::on_draw(draw_context& ctx, visual_state state) const

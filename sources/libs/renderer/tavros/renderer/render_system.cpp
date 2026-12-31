@@ -52,10 +52,10 @@ namespace tavros::renderer
             return;
         }
 
-        m_stream_buffer.init(m_gd.get(), 256 * 1024 * 1024, rhi::buffer_usage::storage, rhi::buffer_access::cpu_to_gpu, "render_system.storage_buffer");
-        m_constant_buffer.init(m_gd.get(), 16 * 1024 * 1024, rhi::buffer_usage::constant, rhi::buffer_access::cpu_to_gpu, "render_system.constant_buffer");
-        m_vertex_stream_buffer.init(m_gd.get(), 256 * 1024 * 1024, rhi::buffer_usage::vertex, rhi::buffer_access::cpu_to_gpu, "render_system.vertex_stream_buffer");
-        m_index_stream_buffer.init(m_gd.get(), 256 * 1024 * 1024, rhi::buffer_usage::index, rhi::buffer_access::cpu_to_gpu, "render_system.index_stream_buffer");
+        m_stream_buffer.init(m_gd.get(), 512 * 1024 * 1024, rhi::buffer_usage::storage, rhi::buffer_access::cpu_to_gpu, "render_system.storage_buffer");
+        m_constant_buffer.init(m_gd.get(), 32 * 1024 * 1024, rhi::buffer_usage::constant, rhi::buffer_access::cpu_to_gpu, "render_system.constant_buffer");
+        m_vertex_stream_buffer.init(m_gd.get(), 512 * 1024 * 1024, rhi::buffer_usage::vertex, rhi::buffer_access::cpu_to_gpu, "render_system.vertex_stream_buffer");
+        m_index_stream_buffer.init(m_gd.get(), 512 * 1024 * 1024, rhi::buffer_usage::index, rhi::buffer_access::cpu_to_gpu, "render_system.index_stream_buffer");
 
         create_graph();
         m_pipeline = std::move(m_frame_graph.compile_for({"PresentFramePass"}));

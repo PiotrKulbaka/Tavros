@@ -27,6 +27,30 @@ namespace tavros::ui
         vertical,
     };
 
+    enum class flow_order : uint8
+    {
+        forward,
+        backward,
+    };
+
+    enum class content_flow : uint8
+    {
+        left_to_right,
+        right_to_left,
+        top_to_bottom,
+        bottom_to_top,
+    };
+
+    enum class arrangement_strategy
+    {
+        start,
+        center,
+        end,
+        space_between,
+        space_around,
+        space_evenly,
+    };
+
     enum class content_mode : uint8
     {
         fit,
@@ -151,14 +175,15 @@ namespace tavros::ui
         item = 1 << 17,
 
         // By shape
-        round = 1 << 18,
+        round_background = 1 << 18,
         no_border = 1 << 19,
+        no_background = 1 << 20,
 
         // Only debug flags
-        debug_draw = 1 << 20,
-        debug_hovered = 1 << 21,
-        debug_show_info = 1 << 22,
-        debug_no_shadow = 1 << 23,
+        debug_draw = 1 << 21,
+        debug_hovered = 1 << 22,
+        debug_show_info = 1 << 23,
+        debug_no_shadow = 1 << 24,
     };
 
     using visual_state = core::flags<visual_state_flags>;
@@ -199,26 +224,27 @@ namespace tavros::ui
 
 
     // Colors of the debug overlay
-    constexpr math::color32 k_debug_content_box_color(0x40FFC97F);
-    constexpr math::color32 k_debug_padding_box_color(0x40C5FF7F);
-    constexpr math::color32 k_debug_border_box_color(0x40ED7FFF);
-    constexpr math::color32 k_debug_margin_box_color(0x407FE9FF);
+    constexpr math::color32 k_debug_content_box_color(0x80FFC97F);
+    constexpr math::color32 k_debug_padding_box_color(0x80C5FF7F);
+    constexpr math::color32 k_debug_border_box_color(0x80ED7FFF);
+    constexpr math::color32 k_debug_margin_box_color(0x807FE9FF);
     constexpr math::color32 k_debug_hit_box_color(0xFF8EFF7F);
     constexpr math::color32 k_debug_outside_hit_box_color(0xFF8E7FFF);
     constexpr float         k_debug_hit_box_line_thickness = 2.0f;
 
 
-    constexpr auto k_widgets_default_font_size = 8.0f;
-    constexpr auto k_widgets_default_padding = thickness4(4.0f);
-    constexpr auto k_widgets_default_margin = thickness4(2.0f);
-    constexpr auto k_separator_default_thickness = 2.0f;
-    constexpr auto k_separator_default_spacing = 4.0f;
-    constexpr auto k_progress_bar_default_thickness = 8.0f;
-    constexpr auto k_scroll_bar_default_thickness = 6.0f;
+    constexpr math::color32 k_placeholder_color(0xFF8A8A93);
+    constexpr auto          k_labled_icon_default_spacing = 8.0f;
+    constexpr auto          k_widgets_default_font_size = 8.0f;
+    constexpr auto          k_widgets_default_padding = thickness4(4.0f);
+    constexpr auto          k_widgets_default_margin = thickness4(2.0f);
+    constexpr auto          k_separator_default_thickness = 2.0f;
+    constexpr auto          k_separator_default_spacing = 4.0f;
+    constexpr auto          k_progress_bar_default_thickness = 8.0f;
+    constexpr auto          k_scroll_bar_default_thickness = 6.0f;
 
-    constexpr auto k_mark_indicator_default_size = 16.0f;
+    constexpr auto k_icon_view_default_size = 16.0f;
     constexpr auto k_radio_button_default_mark_gap = 16.0f;
-    constexpr auto k_checkbox_default_mark_gap = 16.0f;
 
 
 } // namespace tavros::ui

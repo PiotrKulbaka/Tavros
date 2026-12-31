@@ -10,7 +10,7 @@ namespace tavros::ui
 
     namespace
     {
-        constexpr float k_scroll_bar_wheel_step = 40.0f;
+        constexpr float k_scroll_bar_wheel_step = 0.4f;
     } // namespace
 
     scroll_bar::scroll_bar(orientation_axis orient)
@@ -22,6 +22,7 @@ namespace tavros::ui
         set_vertical_alignment(alignment::stretch);
         set_horizontal_alignment(alignment::stretch);
         set_surface_role(surface_role::field);
+        show_border(false);
     }
 
     void scroll_bar::set_orientation(orientation_axis orient) noexcept
@@ -92,7 +93,7 @@ namespace tavros::ui
 
         auto        thumb = track_bounds();
         const float track = along(thumb.size());
-        const float min_length = std::min(m_thickness, track);
+        const float min_length = std::min(m_thickness * 2.0f, track);
         const float length = std::clamp(track * m_viewport_length / m_content_length, min_length, track);
         const float shift = (track - length) * std::clamp(m_offset / max, 0.0f, 1.0f);
 
@@ -112,11 +113,11 @@ namespace tavros::ui
             return;
         }
 
-        panel::on_draw(ctx, state | visual_state_flags::no_border);
+        panel::on_draw(ctx, state);
 
         const auto thumb = thumb_bounds();
         if (!thumb.is_empty()) {
-            const auto thumb_state = (state & ~k_role_mask) | visual_state_flags::round | visual_state_flags::fill;
+            const auto thumb_state = (state & ~k_role_mask) | visual_state_flags::round_background | visual_state_flags::fill;
             ctx.painter().draw_surface(ctx, thumb, thumb_state);
         }
 
@@ -204,7 +205,7 @@ namespace tavros::ui
 
     aabb2 scroll_bar::track_bounds() const noexcept
     {
-        return bounds().shrinked(1.0f);
+        return bounds();
     }
 
     float scroll_bar::along(math::vec2 v) const noexcept

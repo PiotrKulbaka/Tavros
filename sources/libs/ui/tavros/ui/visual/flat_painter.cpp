@@ -29,24 +29,31 @@ namespace tavros::ui
 
     void flat_painter::draw_surface(draw_context& ctx, geometry::aabb2 box, visual_state state) const
     {
+        if (state.has_flag(visual_state_flags::item) && state.has_flag(visual_state_flags::selected)) {
+            state &= ~visual_state_flags::item;
+        }
+
         const auto& st = m_theme->style(state);
 
-        const bool focused = state.has_flag(visual_state_flags::focused) && !st.focus.is_transparent();
+        const bool draw_focus = state.has_flag(visual_state_flags::focused) && !st.focus.is_transparent();
+        const auto draw_background = !state.has_flag(visual_state_flags::no_background) && st.has_background();
+        const auto draw_border = !state.has_flag(visual_state_flags::no_border) && st.has_border();
+        const auto draw_shadow = st.has_shadow() && (draw_background || draw_border);
 
         // Nothing to paint: an item at rest costs no draw calls at all
-        if (!focused && !st.has_background() && !st.has_border() && !st.has_shadow()) {
+        if (!(draw_focus || draw_background || draw_border || draw_shadow)) {
             return;
         }
 
         auto& r = ctx.renderer();
 
         // The round flag overrides the radius of the style, so the inner radius is not the baked one
-        const bool round = state.has_flag(visual_state_flags::round);
+        const bool round = state.has_flag(visual_state_flags::round_background);
         const auto br = round ? radius4(box.min_side() * 0.5f) : st.border_radius;
 
         // Shadow: under everything. The box itself is cut out, so a translucent
         // surface does not show the shadow through
-        if (st.has_shadow()) {
+        if (draw_shadow) {
             const auto& sh = st.shadow;
             const auto  grow = math::vec2(sh.spread, sh.spread);
             const auto  shadow_box = geometry::aabb2(box.min - grow, box.max + grow) + sh.offset;
@@ -59,11 +66,11 @@ namespace tavros::ui
         }
 
         // Focus: the ring around the box. The styles that must not have it (the fill) have a transparent one
-        if (focused) {
+        if (draw_focus) {
             r.rect(box, br).edge(0.0f, 2.0f).cut_rect(box, br).fill_color(st.focus.color()).draw();
         }
 
-        if (st.has_border()) {
+        if (draw_border) {
             const auto ibr = round ? geometry::to_inner_radius(br, st.border_thickness) : st.inner_radius;
             const auto ib = box.shrinked(st.border_thickness);
 
@@ -71,10 +78,10 @@ namespace tavros::ui
             r.rect(box, br).cut_rect(ib, ibr).fill_color(st.border.color()).draw();
 
             // background
-            if (st.has_background()) {
+            if (draw_background) {
                 r.rect(ib, ibr).fill_color(st.background.color()).draw();
             }
-        } else if (st.has_background()) {
+        } else if (draw_background) {
             // background
             r.rect(box, br).fill_color(st.background.color()).draw();
         }

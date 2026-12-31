@@ -1,5 +1,7 @@
 #include <tavros/ui/input/input_router.hpp>
 
+#include <tavros/ui/tree_walker.hpp>
+
 #include <algorithm>
 #include <utility>
 
@@ -27,36 +29,52 @@ namespace tavros::ui
             return v && (v == subtree || v->is_child_of(subtree));
         }
 
-        /// The topmost visible widget under the point that satisfies the predicate.
-        /// Other widgets are transparent for the mouse, but their children are still checked.
+        /**
+         * The topmost visible widget under the point that satisfies the predicate, in the same
+         * order as drawing. Other widgets are transparent for the mouse, an overlay never is.
+         * The whole tree is checked: an overlay can be outside of the bounds of its parent.
+         * If `subtree` is set, only its widgets (and their overlays) are taken.
+         */
         template<class Pred>
-        widget* find_in_pos(widget* v, math::vec2 pos, const Pred& accepts) noexcept
+        widget* find_in_pos(widget* root, math::vec2 pos, const Pred& accepts, const widget* subtree = nullptr) noexcept
         {
-            if (!v || !v->is_visible() || !v->hit_test(pos)) {
+            if (!root) {
                 return nullptr;
             }
 
-            widget* found = accepts(*v) ? v : nullptr;
+            struct no_state
+            {
+            };
 
-            // The children are clipped by the content box, the same as in drawing
-            if (!v->content_box().contains_point(pos)) {
-                return found;
-            }
+            // The children are clipped by the content box
+            const auto children_area = [](const widget& w) {
+                return w.content_box();
+            };
 
-            for (widget* child = v->first_child(); child; child = child->next()) {
-                if (widget* hit = find_in_pos(child, pos, accepts)) {
-                    found = hit;
+            widget* found = nullptr;
+            uint32  found_layer = 0;
+
+            tree_walker<no_state> walker;
+            walker.walk(*root, {}, children_area, [&](widget& v, no_state s, const geometry::aabb2& clip, uint32 layer) {
+                // Later in the order means above, but only inside the same or a higher layer
+                if (layer >= found_layer && clip.contains_point(pos) && v.hit_test(pos)
+                    && (!subtree || is_inside(&v, subtree)) && (v.is_overlay() || accepts(v))) {
+                    found = &v;
+                    found_layer = layer;
                 }
-            }
+                return s;
+            });
+
             return found;
         }
 
         /// The topmost widget under the point that accepts the pointer
-        widget* find_view_in_pos(widget* v, math::vec2 pos) noexcept
+        widget* find_view_in_pos(widget* root, math::vec2 pos, const widget* subtree = nullptr) noexcept
         {
-            return find_in_pos(v, pos, [](const widget& w) {
+            const auto accepts = [](const widget& w) {
                 return w.supports(widget_capability::pointer);
-            });
+            };
+            return find_in_pos(root, pos, accepts, subtree);
         }
 
         /// The nearest focusable widget: the widget itself or one of its parents
@@ -88,6 +106,31 @@ namespace tavros::ui
 
             for (widget* v = target; v;) {
                 widget* up = v->parent();
+                if (deliver(v)) {
+                    return v;
+                }
+                v = up;
+            }
+            return nullptr;
+        }
+
+        /// The next receiver of a pointer event. An overlay is a separate surface: the pointer
+        /// events do not go through it to the parent (the keys and the commands do)
+        widget* pointer_parent(widget* v) noexcept
+        {
+            return v->is_overlay() ? nullptr : v->parent();
+        }
+
+        /// The same as bubble(), for the pointer events
+        template<class F>
+        widget* bubble_pointer(widget* target, F&& deliver)
+        {
+            if (!target || !target->is_active()) {
+                return nullptr;
+            }
+
+            for (widget* v = target; v;) {
+                widget* up = pointer_parent(v);
                 if (deliver(v)) {
                     return v;
                 }
@@ -131,7 +174,7 @@ namespace tavros::ui
         if (m_pressed != 0) {
             return m_captured && f(m_captured);
         }
-        return bubble(m_hovered, f) != nullptr;
+        return bubble_pointer(m_hovered, f) != nullptr;
     }
 
     bool input_router::process_input_event(widget* root, const input::event_args& e)
@@ -345,7 +388,7 @@ namespace tavros::ui
         // The first widget that handles the press captures the mouse.
         // m_captured is set before the call: if the handler removes the widget, forget() clears it.
         for (widget* v = target; v;) {
-            widget* up = v->parent();
+            widget* up = pointer_parent(v);
             m_captured = v;
             if (v->on_mouse_down(args)) {
                 break;
@@ -426,7 +469,7 @@ namespace tavros::ui
         widget* target = find_in_pos(root, e.pos, [](const widget& w) {
             return w.supports(widget_capability::pointer) || w.supports(widget_capability::wheel);
         });
-        bubble(target, deliver);
+        bubble_pointer(target, deliver);
 
         // The UI under the cursor consumes the wheel, even at the end of the scroll
         return target != nullptr;
@@ -485,7 +528,7 @@ namespace tavros::ui
             next = find_view_in_pos(root, pos);
         } else if (m_captured) {
             // During a drag only the captured subtree is highlighted
-            next = find_view_in_pos(m_captured, pos);
+            next = find_view_in_pos(root, pos, m_captured);
 
             // The captured widget can handle the press without accepting the pointer itself
             if (!next && m_captured->is_visible() && m_captured->hit_test(pos)) {

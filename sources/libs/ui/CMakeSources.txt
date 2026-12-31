@@ -5,6 +5,7 @@
 
 set(TAV_UI_CROSSPLATFORM_SOURCES
     ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/all.hpp
+    ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/tree_walker.hpp
     ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/ui_context.cpp
     ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/ui_context.hpp
     ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/ui_root.cpp
@@ -18,6 +19,8 @@ set(TAV_UI_CROSSPLATFORM_SOURCES
     ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/layout/layouter.hpp
     ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/layout/linear_layouter.hpp
 
+    ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/utils/numeric_value.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/utils/numeric_value.hpp
     ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/utils/text_edit.cpp
     ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/utils/text_edit.hpp
     ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/utils/to_string.cpp
@@ -39,20 +42,28 @@ set(TAV_UI_CROSSPLATFORM_SOURCES
     ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/widgets/actions/button.cpp
     ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/widgets/actions/button.hpp
 
+    ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/widgets/display/icon_view.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/widgets/display/icon_view.hpp
     ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/widgets/display/image_view.cpp
     ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/widgets/display/image_view.hpp
     ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/widgets/display/label.cpp
     ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/widgets/display/label.hpp
     ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/widgets/display/label_edit.cpp
     ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/widgets/display/label_edit.hpp
-    ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/widgets/display/mark_indicator.cpp
-    ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/widgets/display/mark_indicator.hpp
+    ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/widgets/display/labeled_icon.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/widgets/display/labeled_icon.hpp
 
     ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/widgets/feedback/progress_bar.cpp
     ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/widgets/feedback/progress_bar.hpp
 
     ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/widgets/input/checkbox.cpp
     ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/widgets/input/checkbox.hpp
+    ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/widgets/input/dropdown.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/widgets/input/dropdown.hpp
+    ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/widgets/input/dropdown_item.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/widgets/input/dropdown_item.hpp
+    ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/widgets/input/numeric_input.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/widgets/input/numeric_input.hpp
     ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/widgets/input/radio_button.cpp
     ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/widgets/input/radio_button.hpp
     ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/widgets/input/scroll_bar.cpp
@@ -61,6 +72,8 @@ set(TAV_UI_CROSSPLATFORM_SOURCES
     ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/widgets/input/text_field.hpp
     ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/widgets/input/text_input.cpp
     ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/widgets/input/text_input.hpp
+    ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/widgets/input/toggle.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/widgets/input/toggle.hpp
 
     ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/widgets/structural/panel.cpp
     ${CMAKE_CURRENT_LIST_DIR}/tavros/ui/widgets/structural/panel.hpp

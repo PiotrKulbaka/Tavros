@@ -526,7 +526,7 @@ namespace tavros::system::win32
 
             auto paths = get_dropped_files(hDrop);
 
-            std::vector<const char*> files;
+            core::vector<const char*> files;
             files.reserve(paths.size() + 1);
 
             for (const auto& path : paths) {

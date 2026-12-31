@@ -43,12 +43,38 @@ namespace tavros::sandbox::ogf
         return {a.vector(b.x), a.vector(b.y), a.vector(b.z), a.point(b.t)};
     }
 
+    // Collision shape of a bone, in bone space (X-Ray)
+    struct bone_shape
+    {
+        enum class kind : std::uint16_t
+        {
+            none = 0,
+            box = 1,
+            sphere = 2,
+            cylinder = 3,
+        };
+
+        kind       type = kind::none;
+        math::vec3 center = math::vec3(0.0f);
+        math::vec3 axis_x = math::vec3(0.0f); // box axes; cylinder: axis_x is the direction
+        math::vec3 axis_y = math::vec3(0.0f);
+        math::vec3 axis_z = math::vec3(0.0f);
+        math::vec3 half_size = math::vec3(0.0f);
+        float      radius = 0.0f;
+        float      height = 0.0f;
+    };
+
     struct bone
     {
-        std::string name; // lower case
-        int         parent = -1;
-        transform   bind_local;
-        transform   inverse_bind; // model space -> bone space
+        std::string   name; // lower case
+        int           parent = -1;
+        transform     bind_local;
+        transform     inverse_bind;                      // model space -> bone space
+        bone_shape    shape;
+        std::string   material;                          // game material, e.g. "creatures\\human"
+        std::uint32_t joint_type = 0;                    // 0 rigid, 1 cloth, 2 joint, 3 wheel, 4 none, 5 slider
+        float         mass = 0.0f;
+        math::vec3    center_of_mass = math::vec3(0.0f); // bone space (X-Ray)
     };
 
     struct skeleton
@@ -221,6 +247,56 @@ namespace tavros::sandbox::ogf
             return {s0 * a.x + s1 * b.x, s0 * a.y + s1 * b.y, s0 * a.z + s1 * b.z, s0 * a.w + s1 * b.w};
         }
 
+        // u16 type, u16 flags, box (60 bytes), sphere (16), cylinder (32)
+        inline bone_shape read_shape(reader& r) noexcept
+        {
+            bone_shape s;
+            s.type = static_cast<bone_shape::kind>(r.get<std::uint16_t>());
+            r.skip(2); // flags
+
+            const math::vec3 box_x = r.vec3(), box_y = r.vec3(), box_z = r.vec3();
+            const math::vec3 box_center = r.vec3(), box_half = r.vec3();
+            const math::vec3 sphere_center = r.vec3();
+            const float      sphere_radius = r.get<float>();
+            const math::vec3 cyl_center = r.vec3(), cyl_direction = r.vec3();
+            const float      cyl_height = r.get<float>(), cyl_radius = r.get<float>();
+
+            switch (s.type) {
+            case bone_shape::kind::box:
+                s.center = box_center;
+                s.axis_x = box_x;
+                s.axis_y = box_y;
+                s.axis_z = box_z;
+                s.half_size = box_half;
+                break;
+            case bone_shape::kind::sphere:
+                s.center = sphere_center;
+                s.radius = sphere_radius;
+                break;
+            case bone_shape::kind::cylinder:
+                s.center = cyl_center;
+                s.axis_x = cyl_direction;
+                s.height = cyl_height;
+                s.radius = cyl_radius;
+                break;
+            default:
+                s.type = bone_shape::kind::none;
+                break;
+            }
+            return s;
+        }
+
+        inline math::vec3 cross(const math::vec3& a, const math::vec3& b) noexcept
+        {
+            return math::vec3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x);
+        }
+
+        inline math::vec3 normalized(const math::vec3& v) noexcept
+        {
+            const float len = std::sqrt(math::dot(v, v));
+            return len > 1e-6f ? v * (1.0f / len) : math::vec3(0.0f, 1.0f, 0.0f);
+        }
+
         inline quat read_quat(reader& r) noexcept
         {
             constexpr float k = 1.0f / 32767.0f;
@@ -279,7 +355,7 @@ namespace tavros::sandbox::ogf
      * @brief Loads bones and the bind pose from a skeletal .ogf.
      * @return nullptr on success, otherwise a description of the error (`out` is left empty).
      */
-    inline const char* load_skeleton(const void* data, std::size_t size, skeleton& out)
+    inline const char* load_skeleton(const void* data, std::size_t size, skeleton& out, bool collision = true)
     {
         out = {};
         const detail::bytes file{static_cast<const std::uint8_t*>(data), size};
@@ -328,13 +404,19 @@ namespace tavros::sandbox::ogf
         detail::reader k{ik};
         for (auto& b : sk.bones) {
             const auto version = k.get<std::uint32_t>();
-            k.string();                         // game material
-            k.skip(112);                        // collision shape
-            k.skip(4 + 48 + 4 + 4 + 4 + 4 + 4); // joint type, limits, spring, damping, flags, break force and torque
-            k.skip(version > 0 ? 4 : 0);        // friction
+            b.material = k.string();
+            if (collision) {
+                b.shape = detail::read_shape(k); // 112 bytes
+            } else {
+                k.skip(112);
+            }
+            b.joint_type = k.get<std::uint32_t>();
+            k.skip(48 + 4 + 4 + 4 + 4 + 4); // limits, spring, damping, flags, break force and torque
+            k.skip(version > 0 ? 4 : 0);    // friction
             const math::vec3 rotation = k.vec3();
             const math::vec3 position = k.vec3();
-            k.skip(4 + 12); // mass, center of mass
+            b.mass = k.get<float>();
+            b.center_of_mass = k.vec3();
 
             b.bind_local = detail::from_xyzi(rotation);
             b.bind_local.t = position;
@@ -560,6 +642,78 @@ namespace tavros::sandbox::ogf
     inline math::vec3 joint_position(const pose& p, std::size_t bone_index) noexcept
     {
         return detail::swap_yz(p.global[bone_index].t);
+    }
+
+    // Wireframe of the bone shapes in the current pose. line(from, to) in Tavros model space
+    template<class Line>
+    void collision_lines(const skeleton& sk, const pose& p, Line&& line)
+    {
+        constexpr int   k_segments = 16;
+        constexpr float k_two_pi = 6.28318530718f;
+
+        if (p.global.size() != sk.bones.size()) {
+            return;
+        }
+
+        for (std::size_t i = 0; i < sk.bones.size(); ++i) {
+            const bone_shape& s = sk.bones[i].shape;
+            const transform&  m = p.global[i];
+
+            const auto edge = [&](const math::vec3& a, const math::vec3& b) {
+                line(detail::swap_yz(m.point(a)), detail::swap_yz(m.point(b)));
+            };
+            const auto circle = [&](const math::vec3& c, const math::vec3& u, const math::vec3& v, float radius) {
+                math::vec3 prev = c + u * radius;
+                for (int k = 1; k <= k_segments; ++k) {
+                    const float      a = k_two_pi * static_cast<float>(k) / k_segments;
+                    const math::vec3 next = c + u * (std::cos(a) * radius) + v * (std::sin(a) * radius);
+                    edge(prev, next);
+                    prev = next;
+                }
+            };
+
+            switch (s.type) {
+            case bone_shape::kind::box: {
+                const auto corner = [&](int c) {
+                    return s.center + s.axis_x * ((c & 1) ? s.half_size.x : -s.half_size.x)
+                         + s.axis_y * ((c & 2) ? s.half_size.y : -s.half_size.y)
+                         + s.axis_z * ((c & 4) ? s.half_size.z : -s.half_size.z);
+                };
+                // An edge connects the corners that differ in one bit
+                for (int c = 0; c < 8; ++c) {
+                    for (int bit = 1; bit <= 4; bit <<= 1) {
+                        if (!(c & bit)) {
+                            edge(corner(c), corner(c | bit));
+                        }
+                    }
+                }
+                break;
+            }
+            case bone_shape::kind::sphere: {
+                const math::vec3 x(1.0f, 0.0f, 0.0f), y(0.0f, 1.0f, 0.0f), z(0.0f, 0.0f, 1.0f);
+                circle(s.center, x, y, s.radius);
+                circle(s.center, y, z, s.radius);
+                circle(s.center, z, x, s.radius);
+                break;
+            }
+            case bone_shape::kind::cylinder: {
+                const math::vec3 d = detail::normalized(s.axis_x);
+                const math::vec3 helper = std::abs(d.x) < 0.9f ? math::vec3(1.0f, 0.0f, 0.0f) : math::vec3(0.0f, 1.0f, 0.0f);
+                const math::vec3 u = detail::normalized(detail::cross(d, helper));
+                const math::vec3 v = detail::cross(d, u);
+                const math::vec3 top = s.center + d * (s.height * 0.5f);
+                const math::vec3 bottom = s.center - d * (s.height * 0.5f);
+                circle(top, u, v, s.radius);
+                circle(bottom, u, v, s.radius);
+                for (const math::vec3& side : {u, v, u * -1.0f, v * -1.0f}) {
+                    edge(top + side * s.radius, bottom + side * s.radius);
+                }
+                break;
+            }
+            default:
+                break;
+            }
+        }
     }
 
     // CPU skinning. `out` gets the same vertex count and order as src.vertices

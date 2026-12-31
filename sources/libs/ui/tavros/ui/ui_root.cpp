@@ -1,23 +1,15 @@
 #include <tavros/ui/ui_root.hpp>
 
+#include <algorithm>
+
 namespace tavros::ui
 {
 
     namespace
     {
-        widget* find_deepest_in_pos(widget* node, math::vec2 pos) noexcept
+        bool is_empty(const geometry::aabb2& r) noexcept
         {
-            if (!node || !node->is_visible() || !node->hit_test(pos)) {
-                return nullptr;
-            }
-
-            widget* found = node;
-            for (auto& child : node->children()) {
-                if (widget* hit = find_deepest_in_pos(&child, pos)) {
-                    found = hit; // the next child is drawn above
-                }
-            }
-            return found;
+            return r.max.x <= r.min.x || r.max.y <= r.min.y;
         }
 
         visual_state apply_accent(visual_state s, accent_type a) noexcept
@@ -135,6 +127,7 @@ namespace tavros::ui
     {
         const auto size = bounds.size();
 
+        m_ui_rect = bounds;
         m_ctx.set_ui_bounds(bounds);
 
         // The setters invalidate the layout only if the value has changed
@@ -144,25 +137,64 @@ namespace tavros::ui
         // Measure first: in arrange() the layouters read the desired sizes of the children
         m_root.measure(size);
         m_root.arrange(bounds);
+
+        // The overlays are placed relative to the bounds of the parents, so they go last
+        arrange_overlays(m_root);
+    }
+
+    void ui_root::arrange_overlays(widget& node) noexcept
+    {
+        for (auto& child : node.children()) {
+            if (!child.is_visible()) {
+                continue;
+            }
+            if (child.is_overlay()) {
+                child.arrange_overlay(m_ui_rect);
+            }
+            // A parent is always arranged before the overlays nested in it
+            arrange_overlays(child);
+        }
     }
 
     void ui_root::draw()
     {
         m_ctx.update_font_atlas();
 
-        // The hit test for the debug overlay is done only while the debug draw is on
-        m_debug_hovered = nullptr;
-        visual_state initial_state = visual_state(); // visual_state_flags::secondary | visual_state_flags::success;
-        if (m_debug_overlay) {
-            if (m_is_mouse_over_window && m_is_active) {
-                m_debug_hovered = find_deepest_in_pos(&m_root, m_input_router.mouse_pos());
-            }
-            initial_state |= visual_state_flags::debug_draw;
-        }
-
         m_ctx.set_mouse_pos(m_input_router.mouse_pos());
 
-        draw_r(m_root, initial_state);
+        // 1. Collect
+        collect();
+
+        // 2. Sort, the order of the tree is kept inside a layer
+        const auto by_layer = [](const draw_item& a, const draw_item& b) {
+            return a.layer < b.layer;
+        };
+        if (!std::is_sorted(m_draw_items.begin(), m_draw_items.end(), by_layer)) {
+            std::stable_sort(m_draw_items.begin(), m_draw_items.end(), by_layer);
+        }
+
+        // The hit test for the debug overlay is done only while the debug draw is on
+        m_debug_hovered = nullptr;
+        if (m_debug_overlay && m_is_mouse_over_window && m_is_active) {
+            m_debug_hovered = find_in_draw_list(m_input_router.mouse_pos());
+        }
+
+        // 3. Draw
+        auto& dctx = m_ctx.draw_ctx();
+        for (const auto& item : m_draw_items) {
+            TAV_ASSERT(item.node != nullptr);
+
+            auto state = item.state;
+            if (item.node == m_debug_hovered) {
+                state = state | visual_state_flags::debug_hovered;
+            }
+            if (item.node == m_debug_overlay_target) {
+                state = state | visual_state_flags::debug_show_info;
+            }
+
+            auto scissor = dctx.renderer().push_scissor_rect(item.clip);
+            item.node->on_draw(dctx, state);
+        }
 
         if (m_debug_overlay) {
             m_ctx.draw_ctx().overlay().draw_and_reset(m_ctx.draw_ctx());
@@ -178,48 +210,56 @@ namespace tavros::ui
         }
     }
 
-    void ui_root::draw_r(widget& node, visual_state inherited_state)
+    void ui_root::collect()
     {
-        if (!node.is_visible()) {
-            return;
+        m_draw_items.clear();
+
+        visual_state initial_state = visual_state();
+        if (m_debug_overlay) {
+            initial_state |= visual_state_flags::debug_draw;
         }
 
-        const auto* p = &node;
-        if (p == m_input_router.hovered()) {
-            inherited_state = inherited_state | visual_state_flags::hovered;
-        }
-        if (p == m_input_router.captured()) {
-            inherited_state = inherited_state | visual_state_flags::pressed;
-        }
-        if (p == m_input_router.keyboard_focus()) {
-            inherited_state = inherited_state | visual_state_flags::focused;
-        } else {
-            inherited_state = inherited_state & ~visual_state_flags::focused;
-        }
-        if (!node.is_enabled()) {
-            inherited_state = inherited_state | visual_state_flags::disabled;
-        }
+        const auto children_area = [](const widget& w) {
+            return w.bounds();
+        };
 
-        inherited_state = apply_accent(inherited_state, node.accent());
-        inherited_state = apply_semantic(inherited_state, node.semantic());
-
-        if (m_ctx.draw_ctx().renderer().has_draw_area()) {
-            // Only this widget gets debug_hovered and debug_show_info, the children do not inherit them
-            auto this_node_state = inherited_state;
-            if (p == m_debug_hovered) {
-                this_node_state = this_node_state | visual_state_flags::debug_hovered;
+        m_walker.walk(m_root, initial_state, children_area, [&](widget& node, visual_state state, const geometry::aabb2& clip, uint32 layer) {
+            const auto* p = &node;
+            if (p == m_input_router.hovered()) {
+                state = state | visual_state_flags::hovered;
             }
-            if (p == m_debug_overlay_target) {
-                this_node_state = this_node_state | visual_state_flags::debug_show_info;
+            if (p == m_input_router.captured()) {
+                state = state | visual_state_flags::pressed;
+            }
+            if (p == m_input_router.keyboard_focus()) {
+                state = state | visual_state_flags::focused;
+            } else {
+                state = state & ~visual_state_flags::focused;
+            }
+            if (!node.is_enabled()) {
+                state = state | visual_state_flags::disabled;
             }
 
-            node.on_draw(m_ctx.draw_ctx(), this_node_state);
-        }
+            state = apply_accent(state, node.accent());
+            state = apply_semantic(state, node.semantic());
 
-        auto g = m_ctx.draw_ctx().renderer().push_scissor_rect(node.bounds());
-        for (auto& child : node.children()) {
-            draw_r(child, inherited_state);
+            // Nothing of the widget is seen: skip its draw, but not its subtree
+            if (!is_empty(intersect_rects(clip, node.bounds()))) {
+                m_draw_items.push_back({&node, state, clip, layer});
+            }
+            return node.resolve_visual_state(state);
+        });
+    }
+
+    widget* ui_root::find_in_draw_list(math::vec2 pos) const noexcept
+    {
+        // From the end: the last drawn widget is the topmost one
+        for (auto it = m_draw_items.rbegin(); it != m_draw_items.rend(); ++it) {
+            if (it->clip.contains_point(pos) && it->node->hit_test(pos)) {
+                return it->node;
+            }
         }
+        return nullptr;
     }
 
 } // namespace tavros::ui

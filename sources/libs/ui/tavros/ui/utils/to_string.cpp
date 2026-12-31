@@ -40,6 +40,21 @@ namespace tavros::ui
         TAV_UNREACHABLE();
     }
 
+    core::string_view to_string(content_flow v) noexcept
+    {
+        switch (v) {
+        case content_flow::left_to_right:
+            return "left_to_right";
+        case content_flow::right_to_left:
+            return "right_to_left";
+        case content_flow::top_to_bottom:
+            return "top_to_bottom";
+        case content_flow::bottom_to_top:
+            return "bottom_to_top";
+        }
+        TAV_UNREACHABLE();
+    }
+
     core::string_view to_string(widget_capability v) noexcept
     {
         switch (v) {

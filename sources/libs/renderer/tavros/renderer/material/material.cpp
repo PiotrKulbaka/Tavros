@@ -70,7 +70,7 @@ namespace tavros::renderer
         // 4. Sort reflect outputs by location
         // Locations may be sparse and non-sequential (e.g. 0, 5, 12345).
         // We sort so we can iterate from lowest to highest location.
-        std::vector<const rhi::output_reflect*> sorted_outputs;
+        core::vector<const rhi::output_reflect*> sorted_outputs;
         sorted_outputs.reserve(reflect->outputs().size());
         for (const auto& out : reflect->outputs()) {
             sorted_outputs.push_back(&out);

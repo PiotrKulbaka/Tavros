@@ -1,7 +1,5 @@
 #include <tavros/ui/widgets/input/radio_button.hpp>
 
-#include <tavros/ui/layout/linear_layouter.hpp>
-
 namespace tavros::ui
 {
 
@@ -14,51 +12,30 @@ namespace tavros::ui
             return dynamic_cast<radio_button*>(w);
         }
 
+        /// Calls f for every radio button of the group except self, stops when f returns true
+        template<class F>
+        radio_button* find_in_siblings(radio_button& self, F&& f) noexcept
+        {
+            for (auto* w = self.prev(); w != nullptr; w = w->prev()) {
+                if (auto* rb = as_radio_button(w); rb && f(*rb)) {
+                    return rb;
+                }
+            }
+
+            for (auto* w = self.next(); w != nullptr; w = w->next()) {
+                if (auto* rb = as_radio_button(w); rb && f(*rb)) {
+                    return rb;
+                }
+            }
+
+            return nullptr;
+        }
     } // namespace
 
     radio_button::radio_button()
     {
-        m_indicator.set_vertical_alignment(alignment::center);
-        m_indicator.set_round(true);
-        m_indicator.set_margin(thickness4(0.0f, 0.0f, k_radio_button_default_mark_gap, 0.0f));
-
-        m_label.set_vertical_alignment(alignment::center);
-        m_label.set_margin(thickness4(0.0f, 0.0f, k_radio_button_default_mark_gap, 0.0f));
-
-        set_layouter(core::make_unique<linear_layouter>(orientation_axis::horizontal));
-        add_child(&m_indicator);
-        add_child(&m_label);
         set_surface_role(surface_role::item);
-    }
-
-    void radio_button::set_text(core::string_view text)
-    {
-        m_label.set_text(text);
-    }
-
-    core::string_view radio_button::text() const noexcept
-    {
-        return label().text();
-    }
-
-    ui::label& radio_button::label() noexcept
-    {
-        return m_label;
-    }
-
-    const ui::label& radio_button::label() const noexcept
-    {
-        return m_label;
-    }
-
-    ui::mark_indicator& radio_button::indicator() noexcept
-    {
-        return m_indicator;
-    }
-
-    const ui::mark_indicator& radio_button::indicator() const noexcept
-    {
-        return m_indicator;
+        icon().set_round_background(true);
     }
 
     void radio_button::set_checked(bool checked)
@@ -68,12 +45,15 @@ namespace tavros::ui
         }
 
         if (!checked) {
-            m_indicator.set_icon(icon_kind::none);
+            icon().set_icon(icon_kind::none);
             return;
         }
 
-        uncheck_siblings();
-        m_indicator.set_icon(icon_kind::dot);
+        find_in_siblings(*this, [](radio_button& rb) {
+            rb.icon().set_icon(icon_kind::none);
+            return false; // all of them
+        });
+        icon().set_icon(icon_kind::dot);
         if (m_on_checked) {
             m_on_checked(*this);
         }
@@ -81,7 +61,7 @@ namespace tavros::ui
 
     bool radio_button::is_checked() const noexcept
     {
-        return m_indicator.icon() == icon_kind::dot;
+        return icon().kind() == icon_kind::dot;
     }
 
     radio_button* radio_button::checked_in_group() noexcept
@@ -90,19 +70,7 @@ namespace tavros::ui
             return this;
         }
 
-        for (auto* w = prev(); w != nullptr; w = w->prev()) {
-            if (auto* rb = as_radio_button(w); rb && rb->is_checked()) {
-                return rb;
-            }
-        }
-
-        for (auto* w = next(); w != nullptr; w = w->next()) {
-            if (auto* rb = as_radio_button(w); rb && rb->is_checked()) {
-                return rb;
-            }
-        }
-
-        return nullptr;
+        return find_in_siblings(*this, [](radio_button& rb) { return rb.is_checked(); });
     }
 
     void radio_button::set_on_checked(checked_handler handler)
@@ -124,21 +92,6 @@ namespace tavros::ui
     {
         set_checked(true);
         return true;
-    }
-
-    void radio_button::uncheck_siblings() noexcept
-    {
-        for (auto* w = prev(); w != nullptr; w = w->prev()) {
-            if (auto* rb = as_radio_button(w)) {
-                rb->m_indicator.set_icon(icon_kind::none);
-            }
-        }
-
-        for (auto* w = next(); w != nullptr; w = w->next()) {
-            if (auto* rb = as_radio_button(w)) {
-                rb->m_indicator.set_icon(icon_kind::none);
-            }
-        }
     }
 
 } // namespace tavros::ui

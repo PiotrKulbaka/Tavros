@@ -213,16 +213,13 @@ namespace tavros::ui
 
     void label::on_update(update_context& ctx)
     {
+        m_dpi_multiplier = ctx.pt_to_dp(1.0f);
+
         if (m_dirty_color) {
             m_text_style.color = m_font_color;
             m_dirty_color = false;
             m_text.set_text_color(m_font_color);
         }
-
-        m_dpi_multiplier = ctx.pt_to_dp(1.0f);
-
-        // A change of the color alone does not change the size of the text
-        const bool changes_size = m_dirty_family || m_dirty_size || m_dirty_text;
 
         if (m_dirty_family) {
             m_text_style.font = ctx.load_font(m_font_family);
@@ -231,7 +228,7 @@ namespace tavros::ui
         }
 
         if (m_dirty_size) {
-            m_text_style.size = m_font_size * m_dpi_multiplier;
+            m_text_style.size = ctx.pt_to_dp(m_font_size);
             m_dirty_size = false;
             m_dirty_text = true;
         }

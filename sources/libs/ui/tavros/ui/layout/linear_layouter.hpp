@@ -15,41 +15,79 @@ namespace tavros::ui
     class linear_layouter final : public basic_layouter
     {
     public:
-        explicit linear_layouter(orientation_axis orient = orientation_axis::vertical) noexcept
-            : m_orient(orient)
+        explicit linear_layouter(content_flow flow = content_flow::top_to_bottom, float spacing = 0.0f, arrangement_strategy arrangement = arrangement_strategy::start) noexcept
+            : m_flow(flow)
+            , m_arrangement(arrangement)
+            , m_spacing(spacing)
         {
         }
 
-        /// @brief Sets the axis: horizontal is a row from left to right, vertical is a column from top to bottom.
-        void set_orientation(orientation_axis orient) noexcept
+        void set_spacing(float spacing) noexcept
         {
-            m_orient = orient;
+            m_spacing = spacing;
         }
 
-        /// @brief Returns the axis of the layout.
-        orientation_axis orientation() const noexcept
+        float spacing() const noexcept
         {
-            return m_orient;
+            return m_spacing;
+        }
+
+        void set_content_flow(content_flow flow) noexcept
+        {
+            m_flow = flow;
+        }
+
+        content_flow flow() const noexcept
+        {
+            return m_flow;
+        }
+
+        void set_arrangement_strategy(arrangement_strategy strategy) noexcept
+        {
+            m_arrangement = strategy;
+        }
+
+        arrangement_strategy arrangment() const noexcept
+        {
+            return m_arrangement;
         }
 
         math::vec2 measure(widget& parent, math::vec2 available_size) noexcept override
         {
-            if (m_orient == orientation_axis::horizontal) {
-                return measure_horizontal(parent.children(), available_size);
+            switch (m_flow) {
+            case content_flow::left_to_right:
+                return measure_horizontal(parent.children(), available_size, m_spacing);
+            case content_flow::right_to_left:
+                return measure_horizontal(parent.children_reversed(), available_size, m_spacing);
+            case content_flow::top_to_bottom:
+                return measure_vertical(parent.children(), available_size, m_spacing);
+            case content_flow::bottom_to_top:
+                return measure_vertical(parent.children_reversed(), available_size, m_spacing);
+            default:
+                TAV_UNREACHABLE();
             }
-            return measure_vertical(parent.children(), available_size);
         }
 
         math::vec2 arrange(widget& parent, aabb2 content_bounds) noexcept override
         {
-            if (m_orient == orientation_axis::horizontal) {
-                return arrange_horizontal(parent.children(), content_bounds);
+            switch (m_flow) {
+            case content_flow::left_to_right:
+                return arrange_horizontal(parent.children(), content_bounds, m_spacing, m_arrangement);
+            case content_flow::right_to_left:
+                return arrange_horizontal(parent.children_reversed(), content_bounds, m_spacing, m_arrangement);
+            case content_flow::top_to_bottom:
+                return arrange_vertical(parent.children(), content_bounds, m_spacing, m_arrangement);
+            case content_flow::bottom_to_top:
+                return arrange_vertical(parent.children_reversed(), content_bounds, m_spacing, m_arrangement);
+            default:
+                TAV_UNREACHABLE();
             }
-            return arrange_vertical(parent.children(), content_bounds);
         }
 
     private:
-        orientation_axis m_orient;
+        content_flow         m_flow;
+        arrangement_strategy m_arrangement;
+        float                m_spacing;
     };
 
 } // namespace tavros::ui

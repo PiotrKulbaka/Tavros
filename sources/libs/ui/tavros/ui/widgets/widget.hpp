@@ -13,6 +13,18 @@ namespace tavros::ui
 {
 
     /**
+     * @brief Placement of an overlay relative to the bounds of its parent.
+     * @details position = parent.min + parent.size * anchor + offset - size * pivot
+     */
+    struct overlay_placement
+    {
+        math::vec2 anchor{0.0f, 0.0f}; // Point of the parent, 0..1
+        math::vec2 pivot{0.0f, 0.0f};  // Own point that is put there, 0..1
+        math::vec2 offset{0.0f, 0.0f};
+        uint32     layer = 0;          // Drawn and hit tested above the lower layers
+    };
+
+    /**
      * @brief Base node of the UI hierarchy.
      *
      * @details Sizes (`size`, `min_size`, `max_size`, `bounds`) include the `padding`
@@ -55,6 +67,31 @@ namespace tavros::ui
 
         /// @brief Returns true if the widget and all its parents are visible and enabled.
         bool is_active() const noexcept;
+
+        // ---------------- Overlay ----------------
+
+        /**
+         * @brief Makes the widget an overlay, or moves it if it already is one.
+         * @details An overlay does not take place in the layout of its parent. It keeps the parent
+         *          for everything else: update, events, enabled state.
+         */
+        void set_overlay(const overlay_placement& placement) noexcept;
+
+        /// @brief Returns the widget to the layout of the parent.
+        void reset_overlay() noexcept;
+
+        bool is_overlay() const noexcept;
+
+        const overlay_placement& overlay() const noexcept;
+
+        /// @brief True if the parent and its layouter have to measure and arrange the widget.
+        bool in_layout() const noexcept;
+
+        /**
+         * @brief Measures and arranges an overlay. Called by the root after the arrange() of the parent.
+         * @param window Rectangle of the whole UI.
+         */
+        void arrange_overlay(aabb2 window);
 
         // ---------------- Size constraints ----------------
 
@@ -171,7 +208,7 @@ namespace tavros::ui
         virtual void arrange_content(math::vec2 final_size);
 
         /**
-         * @brief Renders the widget and its children.
+         * @brief Renders the widget itself, the children are drawn by the root.
          * @param ctx UI context.
          * @param state Visual state of the widget.
          * @note Standard traversal order: self first, followed by children in z-order.
@@ -268,6 +305,8 @@ namespace tavros::ui
          */
         void arrange(aabb2 final_bounds);
 
+        /// Visual state for children
+        virtual visual_state resolve_visual_state(visual_state inherited) const noexcept;
 
     protected:
         void invalidate_arrange() noexcept;
@@ -320,6 +359,9 @@ namespace tavros::ui
         bool       m_measure_valid;  // True if m_desired_size can be reused.
         bool       m_arrange_valid;  // True if the children are already placed for m_arranged_for.
         float      m_snap_size;
+
+        overlay_placement m_overlay;
+        bool              m_is_overlay = false;
     };
 
 } // namespace tavros::ui

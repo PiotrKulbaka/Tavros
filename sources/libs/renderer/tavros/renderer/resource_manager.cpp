@@ -247,6 +247,10 @@ namespace tavros::renderer
 
     const assets::font* resource_manager::load_font(core::string_view name)
     {
+        if (name.empty()) {
+            return default_font();
+        }
+
         if (auto it = m_font_aliases.find(name); it != m_font_aliases.end()) {
             return it->second;
         }
